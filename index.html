@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>二级复盘作战终端 v2.1</title>
+  <title>二级复盘作战终端 v2.2</title>
   <style>
     /* === 4条防抖铁律：锁死字号缩放、滚动条宽度、零外链字体、禁重排动画 === */
     *, *::before, *::after {
@@ -773,6 +773,24 @@
       margin-right: 4px;
     }
 
+    /* 抽屉内个股列表条 */
+    .mini-stock-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .mini-stock-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      background-color: #0f141e;
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+
     /* 持仓表 */
     .table-scroll {
       width: 100%;
@@ -934,7 +952,6 @@
       .section { padding: 12px; }
       .watch-list, .stock-grid { grid-template-columns: minmax(0, 1fr); }
       .kv-grid { grid-template-columns: minmax(0, 1fr); }
-      /* 手机端沙盘筛选条改为单行横向滑动，避免占满半屏 */
       .filter-row {
         flex-wrap: nowrap;
         overflow-x: auto;
@@ -965,7 +982,7 @@
       <div class="brand">
         <span class="brand-dot" id="themeDot"></span>
         <div>
-          <div class="brand-title">二级复盘作战终端 <span style="font-weight:500;color:#8496b0;font-size:12px;">v2.1</span></div>
+          <div class="brand-title">二级复盘作战终端 <span style="font-weight:500;color:#8496b0;font-size:12px;">v2.2</span></div>
           <div class="brand-sub" id="metaSub">数据加载中...</div>
         </div>
       </div>
@@ -1015,6 +1032,69 @@
         { key: '高标风向', label: '高标与风向标' }
       ];
 
+      /* === 中文字段字典与单位映射（彻底消除英文原始键名与14位未格式化数字） === */
+      const MACRO_META = {
+        idx_1000_pct: { label: '中证1000涨跌幅', fmt: 'pct' },
+        idx_1000_dev_ma5: { label: '中证1000偏离MA5', fmt: 'pct' },
+        idx_1000_dev_ma10: { label: '中证1000偏离MA10', fmt: 'pct' },
+        cyb_pct: { label: '创业板指涨跌幅', fmt: 'pct' },
+        kc50_pct: { label: '科创50涨跌幅', fmt: 'pct' },
+        microcap_pct: { label: '微盘股指数涨跌幅', fmt: 'pct' },
+        hs300_pct: { label: '沪深300涨跌幅', fmt: 'pct' },
+        sh_pct: { label: '上证指数涨跌幅', fmt: 'pct' },
+        bank_scissor: { label: '银行-中小盘剪刀差', fmt: 'pct' },
+        total_amt: { label: '两市总成交额', fmt: 'amt' },
+        total_amt_vs_ma5: { label: '量能较5日均量', fmt: 'pct' },
+        etf300_amt: { label: '沪深300 ETF成交额', fmt: 'amt' },
+        etf1000_amt: { label: '中证1000 ETF成交额', fmt: 'amt' },
+        etf_kc50_amt: { label: '科创50 ETF成交额', fmt: 'amt' },
+        over10b_cnt: { label: '成交超10亿个股', fmt: 'cnt' },
+        red_cnt: { label: '上涨家数', fmt: 'cnt' },
+        green_cnt: { label: '下跌家数', fmt: 'cnt' },
+        red_green_ratio: { label: '涨跌家数比', fmt: 'num2' },
+        zt_count: { label: '涨停家数', fmt: 'cnt' },
+        dt_count: { label: '跌停家数', fmt: 'cnt' },
+        zb_rate: { label: '炸板率', fmt: 'pct_plain' },
+        up5_cnt: { label: '涨幅 ≥5% 家数', fmt: 'cnt' },
+        down5_cnt: { label: '跌幅 ≥5% 家数', fmt: 'cnt' },
+        new_high120_cnt: { label: '创120日新高家数', fmt: 'cnt' },
+        yzt_avg_premium: { label: '昨日涨停今日溢价', fmt: 'pct' },
+        max_height: { label: '市场连板高度', fmt: 'ban' }
+      };
+
+      const SECTOR_META = {
+        theme_name: { label: '主线名称', fmt: 'text' },
+        stage: { label: '当前节奏阶段', fmt: 'text' },
+        stage_reason: { label: '阶段判定依据', fmt: 'text' },
+        intraday_role: { label: '盘中角色定位', fmt: 'text' },
+        intraday_detail: { label: '盘中分时演变', fmt: 'text' },
+        zt_count: { label: '涨停家数', fmt: 'cnt' },
+        strong_count: { label: '强势股家数', fmt: 'cnt' },
+        zt_density: { label: '涨停密度', fmt: 'ratio_pct' },
+        zb_rate: { label: '炸板率', fmt: 'ratio_pct' },
+        b_avg_pct: { label: '中军平均涨幅', fmt: 'pct' },
+        in_pool_days: { label: '在池活跃天数', fmt: 'days' },
+        b4_count: { label: '累计高潮次数', fmt: 'times' },
+        climax_count: { label: '历史高潮次数', fmt: 'times' },
+        stock_count: { label: '板块成分股数', fmt: 'cnt' },
+        pullback_days: { label: '连续回调天数', fmt: 'days' },
+        vol_shrink_ratio: { label: '缩量比(较3日均)', fmt: 'num2' },
+        ma5_hold_ratio: { label: 'MA5 守住比例', fmt: 'ratio_pct' },
+        ma10_hold_ratio: { label: 'MA10 守住比例', fmt: 'ratio_pct' },
+        track_status: { label: '前期追踪定性', fmt: 'text' },
+        also_in_watch: { label: '同在观察池', fmt: 'bool' }
+      };
+
+      const SUB_KEY_LABELS = {
+        ma5: 'MA5', ma10: 'MA10', ma20: 'MA20', ma60: 'MA60',
+        dev_ma5: '偏离MA5', dev_ma10: '偏离MA10', dev_ma20: '偏离MA20',
+        nearest_support: '最近支撑', support_price: '支撑价', price: '参考价',
+        ref_ma5: 'MA5参考', ref_ma10: 'MA10参考', note: '说明', type: '类型',
+        purity_anchor: '纯度锚', strength_anchor: '强势锚',
+        steady_anchor: '稳健锚', elastic_anchor: '弹性锚',
+        anchor_1: '核心锚1', anchor_2: '核心锚2'
+      };
+
       function esc(v) {
         if (v === null || v === undefined) return '';
         return String(v)
@@ -1039,6 +1119,16 @@
         return n.toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + ' 元';
       }
 
+      function fmtAmt(v) {
+        if (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) return '—';
+        const n = Number(v);
+        const abs = Math.abs(n);
+        if (abs >= 1e12) return (n / 1e12).toFixed(2) + ' 万亿';
+        if (abs >= 1e8) return (n / 1e8).toFixed(2) + ' 亿';
+        if (abs >= 1e4) return (n / 1e4).toFixed(2) + ' 万';
+        return n.toFixed(2);
+      }
+
       function fmtSignedPct(v) {
         if (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) return '—';
         const n = Number(v);
@@ -1057,18 +1147,129 @@
         return Array.isArray(v) ? v : [v];
       }
 
+      /* === 零 [object Object] 兜底智能格式化器 === */
+      function fmtSmartVal(v) {
+        if (v === null || v === undefined || v === '') return '—';
+        if (typeof v === 'boolean') return v ? '是' : '否';
+        if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toFixed(2);
+        if (typeof v === 'string') return v;
+        if (Array.isArray(v)) {
+          if (!v.length) return '无';
+          return v.map(x => fmtSmartVal(x)).join(' / ');
+        }
+        if (typeof v === 'object') {
+          const entries = Object.entries(v).filter(([, val]) => val !== null && val !== undefined && val !== '');
+          if (!entries.length) return '—';
+          return entries.map(([k, val]) => {
+            const label = SUB_KEY_LABELS[k] || k;
+            let disp = fmtSmartVal(val);
+            if (/^dev_|_pct$/.test(k) && typeof val === 'number') disp = fmtSignedPct(val);
+            return label + ': ' + disp;
+          }).join(' · ');
+        }
+        return String(v);
+      }
+
+      function formatByMeta(v, fmtType) {
+        if (v === null || v === undefined || v === '') return { text: '—', cls: '' };
+        if (fmtType === 'pct') {
+          const n = Number(v);
+          return Number.isNaN(n) ? { text: fmtSmartVal(v), cls: '' } : { text: fmtSignedPct(n), cls: pctClass(n) };
+        }
+        if (fmtType === 'pct_plain') {
+          const n = Number(v);
+          return Number.isNaN(n) ? { text: fmtSmartVal(v), cls: '' } : { text: n.toFixed(2) + '%', cls: '' };
+        }
+        if (fmtType === 'ratio_pct') {
+          const n = Number(v);
+          if (Number.isNaN(n)) return { text: fmtSmartVal(v), cls: '' };
+          const val = (n > 0 && n <= 1) ? (n * 100) : n;
+          return { text: val.toFixed(1) + '%', cls: '' };
+        }
+        if (fmtType === 'amt') return { text: fmtAmt(v), cls: '' };
+        if (fmtType === 'cnt') return { text: fmtNum(v, 0, ' 家'), cls: '' };
+        if (fmtType === 'days') return { text: fmtNum(v, 0, ' 天'), cls: '' };
+        if (fmtType === 'times') return { text: fmtNum(v, 0, ' 次'), cls: '' };
+        if (fmtType === 'ban') return { text: fmtNum(v, 0, ' 连板'), cls: 'text-up' };
+        if (fmtType === 'num2') return { text: fmtNum(v, 2), cls: '' };
+        if (fmtType === 'bool') return { text: v ? '是' : '否', cls: '' };
+        return { text: fmtSmartVal(v), cls: '' };
+      }
+
       function pickText(obj, keys, fallback = '') {
         if (!obj || typeof obj !== 'object') return fallback;
         for (const k of keys) {
           const v = obj[k];
           if (v !== null && v !== undefined && String(v).trim() !== '') {
-            return typeof v === 'object' ? JSON.stringify(v) : String(v);
+            return fmtSmartVal(v);
           }
         }
         return fallback;
       }
 
-      /* === 板块阶段配色：区分 B1-首日高潮(橙黄警示) 与 B4/B5退潮(危险红) === */
+      /* === 提取个股涨跌幅（兼容 pct_chg / pct / change_pct 及特征文本兜底） === */
+      function getStockPct(st) {
+        if (!st || typeof st !== 'object') return null;
+        const keys = ['pct_chg', 'pct', 'change_pct', 'pct_change', 'chg_pct', 'today_pct'];
+        for (const k of keys) {
+          const v = st[k];
+          if (v !== null && v !== undefined && v !== '' && !Number.isNaN(Number(v))) {
+            return Number(v);
+          }
+        }
+        const feat = String(st.one_line_feature || '');
+        const m = feat.match(/(?:当日|20cm弹性)([+-]?\d+(?:\.\d+)?)%/);
+        if (m) return Number(m[1]);
+        return null;
+      }
+
+      /* === 标准化双标的配置（兼容 Array 与 Object 字典形式，根治空白"核心锚"） === */
+      function normalizeDualTargets(raw) {
+        if (!raw) return [];
+        if (Array.isArray(raw)) {
+          return raw.map((item, i) => {
+            if (typeof item === 'string') return { role: '核心锚 ' + (i + 1), name: item, code: '', reason: '' };
+            if (item && typeof item === 'object') {
+              return {
+                role: item.role || item.anchor_type || item.type || ('核心锚 ' + (i + 1)),
+                name: item.name || item.stock_name || item.stock || item.target || '',
+                code: item.code || item.stock_code || '',
+                reason: item.reason || item.logic || item.note || item.desc || ''
+              };
+            }
+            return null;
+          }).filter(x => x && (x.name || x.reason));
+        }
+        if (typeof raw === 'object') {
+          // 可能是 {purity_anchor: {...}, strength_anchor: {...}} 或单只标的字典
+          if (raw.name || raw.stock_name) {
+            return [{
+              role: raw.role || raw.anchor_type || '核心锚',
+              name: raw.name || raw.stock_name || '',
+              code: raw.code || raw.stock_code || '',
+              reason: raw.reason || raw.logic || raw.note || ''
+            }];
+          }
+          const out = [];
+          Object.entries(raw).forEach(([k, v]) => {
+            if (!v) return;
+            const roleLabel = SUB_KEY_LABELS[k] || k;
+            if (typeof v === 'string') {
+              out.push({ role: roleLabel, name: v, code: '', reason: '' });
+            } else if (typeof v === 'object') {
+              out.push({
+                role: v.role || v.anchor_type || roleLabel,
+                name: v.name || v.stock_name || v.stock || v.target || fmtSmartVal(v),
+                code: v.code || v.stock_code || '',
+                reason: v.reason || v.logic || v.note || ''
+              });
+            }
+          });
+          return out;
+        }
+        return [{ role: '核心锚', name: String(raw), code: '', reason: '' }];
+      }
+
       function stageTagClass(stage) {
         const s = String(stage || '');
         if (/B5|退潮|⛔|破位|危险/.test(s)) return 'tag-danger';
@@ -1080,7 +1281,7 @@
       }
 
       function getSectorName(s) {
-        return pickText(s, ['name', 'sector_name', 'sector', 'theme', 'title', 'board_name', 'plate_name'], '未命名板块');
+        return pickText(s, ['name', 'theme_name', 'sector_name', 'sector', 'theme', 'title', 'board_name', 'plate_name'], '未命名板块');
       }
 
       function getSectorStage(s, fallback) {
@@ -1088,13 +1289,13 @@
       }
 
       function getSectorSummary(s) {
-        const direct = pickText(s, ['summary', 'comment', 'reason', 'note', 'analysis', 'logic', 'catalyst', 'description', 'stage_reason']);
+        const direct = pickText(s, ['summary', 'stage_reason', 'comment', 'reason', 'note', 'analysis', 'logic', 'catalyst', 'description']);
         if (direct) return direct;
         const parts = [];
         if (s.intraday_role) parts.push(s.intraday_role);
+        if (s.intraday_detail) parts.push(s.intraday_detail);
         if (s.b_avg_pct != null) parts.push('中军均涨 ' + fmtSignedPct(s.b_avg_pct));
         if (s.zt_count != null) parts.push('涨停 ' + s.zt_count + ' 家');
-        if (s.leading_stock || s.leader) parts.push('前排 ' + (s.leading_stock || s.leader));
         return parts.join(' · ') || '点击查看切片与推导过程 ›';
       }
 
@@ -1118,7 +1319,6 @@
         if (e.key === 'Escape') closeDrawer();
       });
 
-      /* === 标准化 Sandbox 数据结构（兼容 dict 与 array，过滤非股票元键） === */
       function normalizeSandbox(raw) {
         const map = {};
         if (!raw) return map;
@@ -1157,12 +1357,9 @@
         } else if (typeof fs === 'string') {
           html = '<div class="d-block"><div class="d-block-title">飞书核心结论对照</div><pre style="white-space:pre-wrap;margin:0;font-family:inherit;font-size:13px;line-height:1.6;">' + esc(fs) + '</pre></div>';
         } else {
-          const lines = [];
-          Object.keys(fs).forEach(k => {
-            const val = fs[k];
-            const disp = Array.isArray(val) ? val.join('；') : (typeof val === 'object' && val !== null ? JSON.stringify(val) : String(val));
-            lines.push('<div class="kv-item"><div class="kv-k">' + esc(k) + '</div><div class="kv-v">' + esc(disp) + '</div></div>');
-          });
+          const lines = Object.keys(fs).map(k =>
+            '<div class="kv-item"><div class="kv-k">' + esc(k) + '</div><div class="kv-v">' + esc(fmtSmartVal(fs[k])) + '</div></div>'
+          );
           html = '<div class="d-block"><div class="d-block-title">飞书推送核心摘要对照</div><div class="kv-grid">' + lines.join('') + '</div></div>';
         }
         openDrawer('📋 飞书短卡核心摘要对照', html);
@@ -1170,7 +1367,7 @@
 
       document.getElementById('btnFeishu').addEventListener('click', renderFeishuDrawer);
 
-      /* === 1. 账户与风控抽屉（双Tab：逐日明细 + 月度收益台账） === */
+      /* === 1. 账户与风控抽屉 === */
       function openAccountDrawer(defaultTab) {
         const acc = (currentData && currentData.account) || {};
         const daily = asArray(acc.daily_calendar);
@@ -1180,7 +1377,7 @@
           let content = '';
           if (tab === 'daily') {
             if (!daily.length) {
-              content = '<div class="empty-state">暂无本月逐日实盘记录（录入每日资产快照或中信流水后自动亮起）</div>';
+              content = '<div class="empty-state">暂无本月逐日实盘记录（导入中信流水或录入每日净资产快照后自动亮起）</div>';
             } else {
               const rows = daily.map(d => {
                 const pnl = d.daily_pnl ?? d.real_pnl ?? d.pnl;
@@ -1200,7 +1397,7 @@
             }
           } else {
             if (!monthly.length) {
-              content = '<div class="empty-state">暂无月度收益台账（接入中信银证转账流水后自动按 Modified Dietz 动态本金口径聚合）</div>';
+              content = '<div class="empty-state">暂无月度收益台账（导入历史月度流水至 market_hub.db 后自动按 Modified Dietz 动态本金口径聚合）</div>';
             } else {
               const rows = monthly.map(m => {
                 const flags = [];
@@ -1236,13 +1433,11 @@
         const body = document.getElementById('drawerBody');
         body.onclick = function (e) {
           const btn = e.target.closest('[data-acc-tab]');
-          if (btn) {
-            body.innerHTML = buildBody(btn.getAttribute('data-acc-tab'));
-          }
+          if (btn) body.innerHTML = buildBody(btn.getAttribute('data-acc-tab'));
         };
       }
 
-      /* === 2. 大势下钻抽屉 === */
+      /* === 2. 大势下钻抽屉（全中文指标名 + 自动单位格式化） === */
       function openMacroDrawer() {
         const m = (currentData && currentData.macro) || {};
         const raw = m.indicators_raw || {};
@@ -1250,12 +1445,12 @@
 
         let rawHtml = '';
         if (Array.isArray(raw)) {
-          rawHtml = raw.map(item => '<div class="kv-item"><div class="kv-k">' + esc(item.name || item.key || '指标') + '</div><div class="kv-v num">' + esc(item.value ?? JSON.stringify(item)) + '</div></div>').join('');
+          rawHtml = raw.map(item => '<div class="kv-item"><div class="kv-k">' + esc(item.label || item.name || item.key || '指标') + '</div><div class="kv-v num">' + esc(fmtSmartVal(item.value)) + '</div></div>').join('');
         } else if (raw && typeof raw === 'object') {
           rawHtml = Object.keys(raw).map(k => {
-            const v = raw[k];
-            const disp = (v && typeof v === 'object') ? JSON.stringify(v) : String(v ?? '—');
-            return '<div class="kv-item"><div class="kv-k">' + esc(k) + '</div><div class="kv-v num">' + esc(disp) + '</div></div>';
+            const meta = MACRO_META[k] || { label: k, fmt: 'text' };
+            const formatted = formatByMeta(raw[k], meta.fmt);
+            return '<div class="kv-item"><div class="kv-k">' + esc(meta.label) + '</div><div class="kv-v num ' + formatted.cls + '">' + esc(formatted.text) + '</div></div>';
           }).join('');
         }
 
@@ -1276,24 +1471,62 @@
         openDrawer('⚓ 大势 5 维原始数据与推演依据', html);
       }
 
-      /* === 3. 板块下钻抽屉 === */
+      /* === 3. 板块下钻抽屉（彻底清除原始 JSON 串与英文键） === */
+      function renderMiniStockList(list, title) {
+        const arr = asArray(list);
+        if (!arr.length) return '';
+        const rows = arr.map(item => {
+          if (typeof item === 'string') {
+            return '<div class="mini-stock-row"><span>' + esc(item) + '</span></div>';
+          }
+          const name = item.name || item.stock_name || item.code || '—';
+          const code = item.code || item.stock_code || '';
+          const pct = item.pct_chg ?? item.pct;
+          const extras = [];
+          if (item.limit_days && Number(item.limit_days) > 0) extras.push('<span class="tag tag-up">' + esc(item.limit_days) + '连板</span>');
+          else if (item.is_zt) extras.push('<span class="tag tag-up">涨停</span>');
+          if (item.amount != null) extras.push('<span class="tag num">' + esc(fmtAmt(item.amount)) + '</span>');
+          return '<div class="mini-stock-row">' +
+            '<div><strong>' + esc(name) + '</strong> <span class="text-muted num">' + esc(code) + '</span></div>' +
+            '<div style="display:flex;align-items:center;gap:6px;">' +
+              extras.join('') +
+              (pct != null ? '<strong class="num ' + pctClass(pct) + '">' + fmtSignedPct(pct) + '</strong>' : '') +
+            '</div>' +
+          '</div>';
+        }).join('');
+        return '<div class="d-block"><div class="d-block-title">' + esc(title) + '</div><div class="mini-stock-list">' + rows + '</div></div>';
+      }
+
       function openSectorDrawer(sec, kindLabel) {
         const kv = [];
-        const skip = new Set(['name', 'sector_name', 'sector', 'theme', 'title', 'history_5d', 'survivors', 'slices', 'trace', 'analysis', 'summary', 'reason', 'comment', 'note']);
+        const skip = new Set([
+          'name', 'sector_name', 'sector', 'theme', 'title', 'theme_name',
+          'history_5d', 'survivors', 'slices', 'trace', 'analysis', 'summary', 'reason', 'comment', 'note',
+          'merged_siblings', 'active_branches', 'a_leaders', 'b_anchors'
+        ]);
+
         Object.keys(sec).forEach(k => {
           if (skip.has(k)) return;
           const v = sec[k];
-          if (v === null || v === undefined || v === '') return;
-          const disp = typeof v === 'object' ? JSON.stringify(v) : String(v);
-          kv.push('<div class="kv-item"><div class="kv-k">' + esc(k) + '</div><div class="kv-v num">' + esc(disp) + '</div></div>');
+          if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) return;
+          const meta = SECTOR_META[k] || { label: k, fmt: 'text' };
+          const formatted = formatByMeta(v, meta.fmt);
+          kv.push('<div class="kv-item"><div class="kv-k">' + esc(meta.label) + '</div><div class="kv-v num ' + formatted.cls + '">' + esc(formatted.text) + '</div></div>');
         });
 
-        const surv = asArray(sec.survivors);
-        const survHtml = surv.length ? '<div class="d-block"><div class="d-block-title">前排抗跌 / 止跌活口</div><div class="tags-wrap">' +
-          surv.map(s => {
-            if (typeof s === 'string') return '<span class="tag tag-down">' + esc(s) + '</span>';
-            return '<span class="tag tag-down">' + esc(s.name || s.stock_name || s.code) + (s.pct_chg != null ? ' ' + fmtSignedPct(s.pct_chg) : '') + '</span>';
-          }).join('') + '</div></div>' : '';
+        const siblings = asArray(sec.merged_siblings).filter(Boolean);
+        const branches = asArray(sec.active_branches).filter(Boolean);
+        let tagsBlock = '';
+        if (siblings.length || branches.length) {
+          tagsBlock = '<div class="d-block"><div class="d-block-title">关联同源题材与活跃分支</div>' +
+            (siblings.length ? '<div style="margin-bottom:6px;font-size:11px;color:#8496b0;">合并同源分支</div><div class="tags-wrap" style="margin-bottom:8px;">' + siblings.map(x => '<span class="tag tag-info">' + esc(fmtSmartVal(x)) + '</span>').join('') + '</div>' : '') +
+            (branches.length ? '<div style="margin-bottom:6px;font-size:11px;color:#8496b0;">盘中活跃分支</div><div class="tags-wrap">' + branches.map(x => '<span class="tag tag-warn">' + esc(fmtSmartVal(x)) + '</span>').join('') + '</div>' : '') +
+          '</div>';
+        }
+
+        const leadersHtml = renderMiniStockList(sec.a_leaders, '情绪先锋 / 涨停前排');
+        const anchorsHtml = renderMiniStockList(sec.b_anchors, '大容量中军锚');
+        const survHtml = renderMiniStockList(sec.survivors, '前排抗跌 / 止跌活口');
 
         const hist = asArray(sec.history_5d);
         const histHtml = hist.length ? '<div class="d-block"><div class="d-block-title">近 5 日板块定性演变</div><div class="mini-evo">' +
@@ -1303,64 +1536,77 @@
           }).join('') + '</div></div>' : '';
 
         const textBlock = sec.analysis || sec.trace || sec.summary || sec.comment || sec.reason || sec.note;
-        const analysisHtml = textBlock ? '<div class="d-block"><div class="d-block-title">节奏定性与推导逻辑</div><div style="font-size:13px;line-height:1.6;">' + esc(typeof textBlock === 'object' ? JSON.stringify(textBlock, null, 2) : textBlock) + '</div></div>' : '';
+        const analysisHtml = textBlock ? '<div class="d-block"><div class="d-block-title">节奏定性与推导逻辑</div><div style="font-size:13px;line-height:1.6;">' + esc(fmtSmartVal(textBlock)) + '</div></div>' : '';
 
         const html =
           '<div class="d-block"><div class="d-block-title">' + esc(kindLabel) + ' · 核心指标</div>' +
           (kv.length ? '<div class="kv-grid">' + kv.join('') + '</div>' : '<div class="text-muted">无扩展字段</div>') +
-          '</div>' + survHtml + histHtml + analysisHtml;
+          '</div>' + tagsBlock + leadersHtml + anchorsHtml + survHtml + histHtml + analysisHtml;
         openDrawer('📈 ' + getSectorName(sec), html);
       }
 
-      /* === 4. 个股沙盘下钻抽屉 === */
+      /* === 4. 个股沙盘下钻抽屉（彻底清除 [object Object]） === */
       function openStockDrawer(st, sectorName) {
+        const pct = getStockPct(st);
         const tags = asArray(st.role_tags).map(t => {
-          const cls = /禁买|风向标/.test(t) ? 'tag-danger' : (/老油条/.test(t) ? 'tag-warn' : 'tag-info');
-          return '<span class="tag ' + cls + '">' + esc(t) + '</span>';
+          const s = fmtSmartVal(t);
+          const cls = /禁买|风向标/.test(s) ? 'tag-danger' : (/老油条/.test(s) ? 'tag-warn' : 'tag-info');
+          return '<span class="tag ' + cls + '">' + esc(s) + '</span>';
         }).join('');
 
-        const rFlags = asArray(st.r1_r4_flags);
-        const rHtml = rFlags.length ? rFlags.map(f => '<span class="tag tag-danger">' + esc(f) + '</span>').join(' ') : '<span class="tag tag-down">R1–R4 排雷通过</span>';
+        let rHtml = '<span class="tag tag-down">R1–R4 排雷通过</span>';
+        if (st.r1_r4_flags) {
+          if (Array.isArray(st.r1_r4_flags) && st.r1_r4_flags.length) {
+            rHtml = st.r1_r4_flags.map(f => '<span class="tag tag-danger">' + esc(fmtSmartVal(f)) + '</span>').join(' ');
+          } else if (typeof st.r1_r4_flags === 'object' && !Array.isArray(st.r1_r4_flags)) {
+            const hit = Object.entries(st.r1_r4_flags).filter(([, v]) => Boolean(v)).map(([k, v]) => k + (typeof v === 'string' ? ':' + v : ''));
+            if (hit.length) rHtml = hit.map(f => '<span class="tag tag-danger">' + esc(f) + '</span>').join(' ');
+          } else if (typeof st.r1_r4_flags === 'string' && st.r1_r4_flags.trim()) {
+            rHtml = '<span class="tag tag-danger">' + esc(st.r1_r4_flags) + '</span>';
+          }
+        }
+
+        const supText = fmtSmartVal(st.support_ref);
+        const lhbText = st.lhb_summary ? fmtSmartVal(st.lhb_summary) : '暂无/未上榜';
 
         const html =
           '<div class="d-block"><div class="d-block-title">角色定位与 1 句盘面特征</div>' +
           '<div class="tags-wrap" style="margin-bottom:8px;">' + (tags || '<span class="tag">常规观察</span>') + '</div>' +
-          '<div style="font-size:13px;color:#f1f5f9;">' + esc(st.one_line_feature || '—') + '</div></div>' +
+          '<div style="font-size:13px;color:#f1f5f9;">' + esc(fmtSmartVal(st.one_line_feature)) + '</div></div>' +
           '<div class="d-block"><div class="d-block-title">开盘啦逻辑与核心锚点</div><div class="kv-grid">' +
-          '<div class="kv-item"><div class="kv-k">所属板块 / 细分分支</div><div class="kv-v">' + esc(sectorName) + (st.kpl_branch ? ' · ' + esc(st.kpl_branch) : '') + '</div></div>' +
-          '<div class="kv-item"><div class="kv-k">当日涨跌幅</div><div class="kv-v num ' + pctClass(st.pct_chg) + '">' + fmtSignedPct(st.pct_chg) + '</div></div>' +
-          '<div class="kv-item"><div class="kv-k">参考支撑位 (support_ref)</div><div class="kv-v num">' + esc(st.support_ref || '—') + '</div></div>' +
+          '<div class="kv-item"><div class="kv-k">所属板块 / 细分分支</div><div class="kv-v">' + esc(sectorName) + (st.kpl_branch ? ' · ' + esc(fmtSmartVal(st.kpl_branch)) : '') + '</div></div>' +
+          '<div class="kv-item"><div class="kv-k">当日涨跌幅</div><div class="kv-v num ' + pctClass(pct) + '">' + fmtSignedPct(pct) + '</div></div>' +
+          '<div class="kv-item"><div class="kv-k">参考支撑位</div><div class="kv-v num">' + esc(supText) + '</div></div>' +
           '<div class="kv-item"><div class="kv-k">近 7 日星球点名次数</div><div class="kv-v num">' + esc(st.zsxq_hits_7d ?? '0') + ' 帖</div></div>' +
           '</div>' +
-          (st.kpl_reason ? '<div style="margin-top:10px;font-size:12px;color:#cbd5e1;line-height:1.55;"><strong>开盘啦理由：</strong>' + esc(st.kpl_reason) + '</div>' : '') +
-          (st.zsxq_excerpt ? '<div style="margin-top:8px;font-size:12px;color:#a8b8cf;line-height:1.55;"><strong>星球摘要：</strong>' + esc(st.zsxq_excerpt) + '</div>' : '') +
+          (st.kpl_reason ? '<div style="margin-top:10px;font-size:12px;color:#cbd5e1;line-height:1.55;"><strong>开盘啦理由：</strong>' + esc(fmtSmartVal(st.kpl_reason)) + '</div>' : '') +
+          (st.zsxq_excerpt ? '<div style="margin-top:8px;font-size:12px;color:#a8b8cf;line-height:1.55;"><strong>星球摘要：</strong>' + esc(fmtSmartVal(st.zsxq_excerpt)) + '</div>' : '') +
           '</div>' +
           '<div class="d-block"><div class="d-block-title">排雷与资金席位</div>' +
           '<div style="margin-bottom:8px;">' + rHtml + '</div>' +
-          '<div style="font-size:12px;color:#a8b8cf;"><strong>龙虎榜摘要：</strong>' + esc(st.lhb_summary || '暂无/未上榜') + '</div></div>';
+          '<div style="font-size:12px;color:#a8b8cf;"><strong>龙虎榜摘要：</strong>' + esc(lhbText) + '</div></div>';
         openDrawer((st.name || '个股') + ' (' + (st.code || '') + ')', html);
       }
 
-      /* === 5. 作战剧本下钻抽屉 === */
+      /* === 5. 作战剧本下钻抽屉（兼容数组/对象双标的） === */
       function openPlaybookDrawer(pb, idx) {
-        const targets = asArray(pb.dual_targets);
-        const tHtml = targets.map(t => {
-          if (typeof t === 'string') return '<div class="kv-item"><div class="kv-v">' + esc(t) + '</div></div>';
-          return '<div class="kv-item"><div class="kv-k">' + esc(t.role || t.anchor_type || '核心锚') + '</div>' +
-            '<div class="kv-v">' + esc(t.name || t.stock_name || '') + (t.code ? ' (' + esc(t.code) + ')' : '') + '</div>' +
+        const targets = normalizeDualTargets(pb.dual_targets);
+        const tHtml = targets.map(t =>
+          '<div class="kv-item"><div class="kv-k">' + esc(t.role) + '</div>' +
+            '<div class="kv-v">' + esc(t.name || '—') + (t.code ? ' <span class="text-muted num">(' + esc(t.code) + ')</span>' : '') + '</div>' +
             (t.reason ? '<div style="font-size:11px;color:#a8b8cf;margin-top:4px;line-height:1.45;">' + esc(t.reason) + '</div>' : '') +
-            '</div>';
-        }).join('');
+          '</div>'
+        ).join('');
 
         const html =
-          '<div class="d-block"><div class="d-block-title">① 触发前提（IF）</div><div style="font-size:13px;line-height:1.6;">' + esc(pb.trigger_if || '—') + '</div></div>' +
-          '<div class="d-block"><div class="d-block-title">② 双标的配置（纯度锚 + 强势锚）</div><div class="kv-grid">' + (tHtml || '<div class="text-muted">—</div>') + '</div></div>' +
-          '<div class="d-block"><div class="d-block-title">③ 精确扣扳机信号（THEN · 15分钟反背离）</div><div style="font-size:13px;line-height:1.6;">' + esc(pb.entry_then || '—') + '</div></div>' +
+          '<div class="d-block"><div class="d-block-title">① 触发前提（IF）</div><div style="font-size:13px;line-height:1.6;">' + esc(fmtSmartVal(pb.trigger_if)) + '</div></div>' +
+          '<div class="d-block"><div class="d-block-title">② 双标的配置（纯度锚 + 强势锚）</div><div class="kv-grid">' + (tHtml || '<div class="text-muted">未配置具体标的（请检查当日剧本数据）</div>') + '</div></div>' +
+          '<div class="d-block"><div class="d-block-title">③ 精确扣扳机信号（THEN · 15分钟反背离）</div><div style="font-size:13px;line-height:1.6;">' + esc(fmtSmartVal(pb.entry_then)) + '</div></div>' +
           '<div class="d-block"><div class="d-block-title">④ 仓位与止损防守闭环</div><div class="kv-grid">' +
-            '<div class="kv-item"><div class="kv-k">建议仓位</div><div class="kv-v text-warn">' + esc(pb.position_pct || '—') + '</div></div>' +
-            '<div class="kv-item"><div class="kv-k">15分钟谷底与硬止损</div><div class="kv-v text-up">' + esc(pb.stop_loss_anchor || '—') + '</div></div>' +
+            '<div class="kv-item"><div class="kv-k">建议仓位</div><div class="kv-v text-warn">' + esc(fmtSmartVal(pb.position_pct)) + '</div></div>' +
+            '<div class="kv-item"><div class="kv-k">15分钟谷底与硬止损</div><div class="kv-v text-up">' + esc(fmtSmartVal(pb.stop_loss_anchor)) + '</div></div>' +
           '</div></div>' +
-          '<div class="d-block" style="border-color:rgba(239,68,68,0.4);"><div class="d-block-title" style="color:#fca5a5;">⑤ 失效放弃开关（NOT）</div><div style="font-size:13px;color:#fecaca;line-height:1.6;">' + esc(pb.invalidate_not || '—') + '</div></div>';
+          '<div class="d-block" style="border-color:rgba(239,68,68,0.4);"><div class="d-block-title" style="color:#fca5a5;">⑤ 失效放弃开关（NOT）</div><div style="font-size:13px;color:#fecaca;line-height:1.6;">' + esc(fmtSmartVal(pb.invalidate_not)) + '</div></div>';
         openDrawer('🎯 ' + (pb.title || pb.name || ('作战剧本 ' + (idx + 1))), html);
       }
 
@@ -1375,9 +1621,9 @@
           '</div></div>' +
           '<div class="d-block"><div class="d-block-title">明日高 / 震 / 低三档应对剧本</div>' +
             '<div style="font-size:13px;line-height:1.65;">' +
-              '<div style="margin-bottom:8px;"><span class="tag tag-up">高开/冲高</span> ' + esc(h.plan_high || h.high_open_plan || '—') + '</div>' +
-              '<div style="margin-bottom:8px;"><span class="tag tag-warn">平开/震荡</span> ' + esc(h.plan_flat || h.flat_open_plan || '—') + '</div>' +
-              '<div><span class="tag tag-down">低开/破位</span> ' + esc(h.plan_low || h.low_open_plan || '—') + '</div>' +
+              '<div style="margin-bottom:8px;"><span class="tag tag-up">高开/冲高</span> ' + esc(fmtSmartVal(h.plan_high || h.high_open_plan)) + '</div>' +
+              '<div style="margin-bottom:8px;"><span class="tag tag-warn">平开/震荡</span> ' + esc(fmtSmartVal(h.plan_flat || h.flat_open_plan)) + '</div>' +
+              '<div><span class="tag tag-down">低开/破位</span> ' + esc(fmtSmartVal(h.plan_low || h.low_open_plan)) + '</div>' +
             '</div>' +
           '</div>';
         openDrawer('📌 持仓剧本 · ' + (h.stock_name || h.name || ''), html);
@@ -1393,7 +1639,6 @@
           (meta.date || '—') + (meta.next_trade_date ? ' → 次交易日 ' + meta.next_trade_date : '') +
           (meta.generated_at ? ' · 更新 ' + String(meta.generated_at).slice(11, 16) : '');
 
-        // 默认选中第一条主线板块（若存在），避免手机一上来铺 30+ 卡片过长
         const sbMap = normalizeSandbox(data.sandbox || {});
         const secNames = Object.keys(sbMap);
         activeSandboxSector = secNames.length ? secNames[0] : '__ALL__';
@@ -1406,7 +1651,7 @@
           buildSectorsSection(data.sectors || {}),
           buildSandboxSection(data.sandbox || {}),
           buildOpsSection(data.opportunities || {}, data.holdings || []),
-          '<div class="footer">二级复盘作战终端 v2.1 · 防抖锁死纯原生渲染 · 页面与数据不含姓名及资金账号 · 顶部可切换历史日期</div>'
+          '<div class="footer">二级复盘作战终端 v2.2 · 防抖锁死纯原生渲染 · 页面与数据不含姓名及资金账号 · 顶部可切换历史日期</div>'
         ].join('');
 
         bindEvents(data);
@@ -1523,7 +1768,7 @@
         let prevSummary = '';
         if (!prev.length) {
           prevSummary = histAvail === 0
-            ? '历史积累中（次日起自动追踪近 10 日前期重点）'
+            ? '历史积累中（回补近10日板块池后自动追踪前期重点）'
             : '今日无掉出 focus 的前期重点板块';
         } else {
           const cGood = prev.filter(p => /良性分歧|待回流|⭐/.test(getSectorStage(p, ''))).length;
@@ -1587,7 +1832,7 @@
 
       function matchesRole(stock, filterKey) {
         if (filterKey === '__ALL__') return true;
-        const joined = asArray(stock.role_tags).join(' ');
+        const joined = asArray(stock.role_tags).map(fmtSmartVal).join(' ');
         if (filterKey === '高标风向') return /情绪高标|记忆老龙|风向标|禁买/.test(joined);
         return joined.includes(filterKey);
       }
@@ -1617,7 +1862,8 @@
 
         return list.map(item => {
           const st = item.st;
-          const tags = asArray(st.role_tags);
+          const pct = getStockPct(st);
+          const tags = asArray(st.role_tags).map(fmtSmartVal);
           const isForbidden = tags.some(t => /风向标|禁买/.test(t));
           const dims = st.dims_5 || {};
 
@@ -1634,12 +1880,12 @@
           return '<div class="stock-card ' + (isForbidden ? 'is-forbidden' : '') + '" data-st-sec="' + esc(item.sec) + '" data-st-idx="' + item.idx + '">' +
             '<div class="stock-head">' +
               '<div><span class="stock-name">' + esc(st.name || '—') + '</span><span class="stock-code num">' + esc(st.code || '') + '</span></div>' +
-              '<span class="stock-pct num ' + pctClass(st.pct_chg) + '">' + fmtSignedPct(st.pct_chg) + '</span>' +
+              '<span class="stock-pct num ' + pctClass(pct) + '">' + fmtSignedPct(pct) + '</span>' +
             '</div>' +
-            '<div style="font-size:11px;color:#8496b0;">' + esc(item.sec) + (st.kpl_branch ? ' · ' + esc(st.kpl_branch) : '') + '</div>' +
+            '<div style="font-size:11px;color:#8496b0;">' + esc(item.sec) + (st.kpl_branch ? ' · ' + esc(fmtSmartVal(st.kpl_branch)) : '') + '</div>' +
             '<div class="tags-wrap">' + tagHtml + '</div>' +
             '<div class="dims-row">' + dimHtml + '</div>' +
-            '<div class="stock-feat">' + esc(st.one_line_feature || st.kpl_reason || '点击查看开盘啦逻辑与排雷明细 ›') + '</div>' +
+            '<div class="stock-feat">' + esc(fmtSmartVal(st.one_line_feature || st.kpl_reason || '点击查看开盘啦逻辑与排雷明细 ›')) + '</div>' +
           '</div>';
         }).join('');
       }
@@ -1651,21 +1897,24 @@
 
         const vetoHtml = vetos.length
           ? '<div class="veto-box"><div class="veto-title">⛔ 明日一票否决区（严禁触碰）</div><ul class="veto-list">' +
-            vetos.map(v => '<li>' + esc(typeof v === 'object' ? JSON.stringify(v) : v) + '</li>').join('') + '</ul></div>'
+            vetos.map(v => '<li>' + esc(fmtSmartVal(v)) + '</li>').join('') + '</ul></div>'
           : '';
 
         const pbCards = playbooks.length ? '<div class="playbook-grid">' + playbooks.map((pb, idx) => {
-          const targets = asArray(pb.dual_targets).map(t => typeof t === 'string' ? t : ((t.name || t.stock_name || '') + (t.role ? '[' + t.role + ']' : ''))).join(' + ');
-          const posText = String(pb.position_pct || '控仓');
+          const targets = normalizeDualTargets(pb.dual_targets)
+            .map(t => (t.name || '') + (t.code ? '(' + t.code + ')' : '') + (t.role ? '[' + t.role + ']' : ''))
+            .filter(Boolean)
+            .join(' + ');
+          const posText = fmtSmartVal(pb.position_pct || '控仓');
           return '<div class="playbook-card" data-pb-idx="' + idx + '">' +
             '<div class="pb-head">' +
               '<div class="pb-title">🎯 ' + esc(pb.title || pb.name || ('作战剧本 ' + (idx + 1))) + '</div>' +
               '<span class="tag tag-warn tag-wrap num">仓位：' + esc(posText) + '</span>' +
             '</div>' +
-            '<div class="pb-row"><span class="pb-key">IF 触发：</span>' + esc(pb.trigger_if || '—') + '</div>' +
+            '<div class="pb-row"><span class="pb-key">IF 触发：</span>' + esc(fmtSmartVal(pb.trigger_if)) + '</div>' +
             '<div class="pb-row"><span class="pb-key">双标的锚：</span><span class="text-info">' + esc(targets || '—') + '</span></div>' +
-            '<div class="pb-row"><span class="pb-key">THEN 扳机：</span>' + esc(pb.entry_then || '—') + '</div>' +
-            '<div class="pb-row"><span class="pb-key text-up">NOT 失效：</span>' + esc(pb.invalidate_not || '—') + '</div>' +
+            '<div class="pb-row"><span class="pb-key">THEN 扳机：</span>' + esc(fmtSmartVal(pb.entry_then)) + '</div>' +
+            '<div class="pb-row"><span class="pb-key text-up">NOT 失效：</span>' + esc(fmtSmartVal(pb.invalidate_not)) + '</div>' +
           '</div>';
         }).join('') + '</div>' : '<div class="empty-state">明日无合模式买点，执行空仓观望或只卖不买纪律</div>';
 
@@ -1691,7 +1940,7 @@
 
         return '<section class="section" id="sec-ops">' +
           '<div class="section-head"><h2 class="section-title"><span class="step-badge">⑤ 矛</span>明日 IF-THEN 作战剧本 & 持仓应对</h2><span class="text-muted" style="font-size:12px;">点击剧本展开止损与细则</span></div>' +
-          '<div class="posture-banner"><div class="posture-title">明日模式匹配度总开关</div><div class="posture-text">' + esc(ops.posture || '—') + '</div></div>' +
+          '<div class="posture-banner"><div class="posture-title">明日模式匹配度总开关</div><div class="posture-text">' + esc(fmtSmartVal(ops.posture)) + '</div></div>' +
           vetoHtml +
           '<div class="sub-label"><span>🎯 条件触发型作战剧本</span></div>' +
           pbCards +
@@ -1782,7 +2031,6 @@
         });
       }
 
-      /* === 数据拉取与日期切换 === */
       async function loadDate(dateStr) {
         const ymd = dateStr.replace(/-/g, '');
         const url = './data/dashboard_' + ymd + '.json?t=' + Date.now();
@@ -1825,7 +2073,7 @@
           document.getElementById('metaSub').textContent = '前端底座已就绪 · 等待首次盘后发布';
           document.getElementById('appRoot').innerHTML =
             '<div class="empty-state">' +
-              '<div style="font-size:15px;font-weight:700;color:#f1f5f9;margin-bottom:8px;">二级复盘作战终端 v2.1 已部署就绪</div>' +
+              '<div style="font-size:15px;font-weight:700;color:#f1f5f9;margin-bottom:8px;">二级复盘作战终端 v2.2 已部署就绪</div>' +
               '<div>当前尚未推送首日复盘数据（<code>data/index.json</code> 待生成）。触发一次 GrokBot 盘后发布后刷新本页即可查看完整交互看板。</div>' +
             '</div>';
         }
