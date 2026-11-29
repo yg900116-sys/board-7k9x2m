@@ -1839,9 +1839,14 @@
 
       function amountYi(st) {
         if (!st || typeof st !== 'object') return null;
-        if (st.amount_yi !== null && st.amount_yi !== undefined && st.amount_yi !== '' && Number.isFinite(Number(st.amount_yi))) return Number(st.amount_yi);
-        if (st.amount !== null && st.amount !== undefined && st.amount !== '' && Number.isFinite(Number(st.amount))) return Number(st.amount) / 1e8;
-        return null;
+        function normAmt(v) {
+          if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) return null;
+          const n = Number(v);
+          return n > 100000 ? n / 1e8 : n;
+        }
+        const yi = normAmt(st.amount_yi);
+        if (yi !== null) return yi;
+        return normAmt(st.amount);
       }
 
       function stockPct(st) {
