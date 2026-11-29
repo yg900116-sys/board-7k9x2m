@@ -276,6 +276,13 @@
       background-color: var(--bg-card-2);
       color: var(--text-sub);
     }
+    .tag.tag-clickable { cursor: pointer; }
+    .tag.tag-clickable:hover { border-color: var(--border-strong); }
+    .tag.is-active {
+      background-color: var(--warn-soft);
+      border-color: var(--warn-border);
+      color: #fcd34d;
+    }
     .tag-wrap {
       white-space: normal;
       word-break: break-word;
@@ -537,12 +544,21 @@
       border-radius: 7px;
       padding: 9px 11px;
       display: flex;
-      align-items: center;
-      justify-content: space-between;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
       gap: 8px;
       cursor: pointer;
       min-width: 0;
+      overflow: hidden;
       transition: background-color 0.15s ease;
+    }
+    .watch-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
     }
     .watch-item:hover { background-color: var(--bg-hover); }
     .watch-left {
@@ -811,6 +827,67 @@
       background-color: #0f141e;
       border: 1px solid var(--border);
       font-size: 12px;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .mini-stock-row .ms-left {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      min-width: 0;
+      flex: 1 1 auto;
+      overflow: hidden;
+    }
+    .mini-stock-row .ms-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 700;
+    }
+    .mini-stock-row .ms-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
+    /* 第③区情绪先锋：缩略名 + 连板 + 涨幅同一行，不换行撑爆 */
+    .pioneer-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      margin-top: 2px;
+    }
+    .pioneer-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .pioneer-item .p-name {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+    .pioneer-item .p-ban {
+      flex: 0 0 auto;
+      color: #fca5a5;
+      font-weight: 700;
+    }
+    .pioneer-item .p-pct {
+      flex: 0 0 auto;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
     }
 
     /* 持仓表 */
@@ -1625,8 +1702,9 @@
           else if (item.is_zt) extras.push('<span class="tag tag-up">涨停</span>');
           if (item.amount != null) extras.push('<span class="tag num">' + esc(fmtAmt(item.amount)) + '</span>');
           return '<div class="mini-stock-row">' +
-            '<div><strong>' + esc(name) + '</strong> <span class="text-muted num">' + esc(code) + '</span></div>' +
-            '<div style="display:flex;align-items:center;gap:6px;">' +
+            '<div class="ms-left"><span class="ms-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
+              (code ? '<span class="text-muted num">' + esc(code) + '</span>' : '') + '</div>' +
+            '<div class="ms-right">' +
               extras.join('') +
               (pct != null ? '<strong class="num ' + pctClass(pct) + '">' + fmtSignedPct(pct) + '</strong>' : '') +
             '</div>' +
@@ -1905,17 +1983,21 @@
             '</div>' +
             (hist ? '<div class="mini-evo">' + hist + '</div>' : '') +
             '<div class="sector-note">' + esc(getSectorSummary(s)) + '</div>' +
+            renderPioneerList(s.a_leaders, 8) +
           '</div>';
         }).join('') : '<div class="empty-state">当日无重点跟踪板块</div>';
 
         const watchItems = watch.length ? watch.map((s, idx) => {
           const stage = getSectorStage(s, '观察');
           return '<div class="watch-item" data-sec-kind="watch" data-sec-idx="' + idx + '">' +
-            '<div class="watch-left">' +
-              '<div style="font-size:13px;font-weight:700;color:#f1f5f9;">' + esc(getSectorName(s)) + '</div>' +
-              '<div class="watch-sub num">' + esc(getSectorSummary(s)) + '</div>' +
+            '<div class="watch-head">' +
+              '<div class="watch-left">' +
+                '<div style="font-size:13px;font-weight:700;color:#f1f5f9;">' + esc(getSectorName(s)) + '</div>' +
+                '<div class="watch-sub num">' + esc(getSectorSummary(s)) + '</div>' +
+              '</div>' +
+              '<div class="sector-head-tags">' + renderIntelBadge(s) + '<span class="tag ' + stageTagClass(stage) + '">' + esc(stage) + '</span></div>' +
             '</div>' +
-            '<div class="sector-head-tags">' + renderIntelBadge(s) + '<span class="tag ' + stageTagClass(stage) + '">' + esc(stage) + '</span></div>' +
+            renderPioneerList(s.a_leaders, 8) +
           '</div>';
         }).join('') : '<div class="text-muted" style="font-size:12px;">暂无备选观察板块</div>';
 
@@ -2015,11 +2097,50 @@
         '</section>';
       }
 
+      function roleKeyForTag(tag) {
+        const s = String(fmtSmartVal(tag) || '');
+        if (/20cm|20\s*cm/.test(s)) return '20cm';
+        if (/中军/.test(s)) return '中军';
+        if (/情绪高标|风向标|禁买/.test(s)) return '高标风向';
+        if (s.indexOf('逻辑纯度') !== -1) return '逻辑纯度';
+        if (s.indexOf('趋势活跃') !== -1) return '趋势活跃';
+        if (s.indexOf('分歧活口') !== -1) return '分歧活口';
+        return s;
+      }
+
+      function tagMatchesRole(tag, filterKey) {
+        if (!filterKey || filterKey === '__ALL__') return true;
+        const s = String(fmtSmartVal(tag) || '');
+        if (roleKeyForTag(tag) === filterKey) return true;
+        if (filterKey === '20cm') return /20cm|20\s*cm/.test(s);
+        if (filterKey === '中军') return /中军/.test(s);
+        if (filterKey === '高标风向') return /情绪高标|风向标|禁买/.test(s);
+        return s === filterKey || s.indexOf(filterKey) !== -1 || filterKey.indexOf(s) !== -1;
+      }
+
       function matchesRole(stock, filterKey) {
         if (filterKey === '__ALL__') return true;
-        const joined = asArray(stock.role_tags).map(fmtSmartVal).join(' ');
-        if (filterKey === '高标风向') return /情绪高标|记忆老龙|风向标|禁买/.test(joined);
-        return joined.includes(filterKey);
+        return asArray(stock.role_tags).some(function (t) { return tagMatchesRole(t, filterKey); });
+      }
+
+      function renderPioneerList(list, limit) {
+        const arr = asArray(list).slice(0, limit || 8);
+        if (!arr.length) return '';
+        const rows = arr.map(function (item) {
+          if (typeof item === 'string') {
+            return '<div class="pioneer-item"><span class="p-name" title="' + esc(item) + '">' + esc(item) + '</span></div>';
+          }
+          const name = item.name || item.stock_name || item.code || '—';
+          const pct = item.pct_chg != null ? item.pct_chg : item.pct;
+          const days = Number(item.limit_days || 0);
+          const ban = days >= 2 ? (days + '板') : (item.is_zt ? '涨停' : '');
+          return '<div class="pioneer-item">' +
+            '<span class="p-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
+            (ban ? '<span class="p-ban">' + esc(ban) + '</span>' : '') +
+            (pct != null ? '<span class="p-pct num ' + pctClass(pct) + '">' + fmtSignedPct(pct) + '</span>' : '') +
+          '</div>';
+        }).join('');
+        return '<div class="pioneer-list">' + rows + '</div>';
       }
 
       function renderSandboxCards(sbMap) {
@@ -2054,7 +2175,9 @@
 
           const tagHtml = renderIntelBadge(st) + tags.map(t => {
             const cls = /风向标|禁买/.test(t) ? 'tag-danger' : (/老油条/.test(t) ? 'tag-warn' : (/20cm|新放量/.test(t) ? 'tag-purple' : 'tag-info'));
-            return '<span class="tag ' + cls + '">' + esc(t) + '</span>';
+            const roleKey = roleKeyForTag(t);
+            const on = activeRoleFilter !== '__ALL__' && tagMatchesRole(t, activeRoleFilter);
+            return '<span class="tag tag-clickable ' + cls + (on ? ' is-active' : '') + '" data-role-key="' + esc(roleKey) + '">' + esc(t) + '</span>';
           }).join('');
 
           const dimHtml = dimsMeta.map(([k, lbl]) => {
@@ -2174,40 +2297,66 @@
         });
 
         const sbMap = normalizeSandbox(data.sandbox || {});
+        const sbSecRow = document.getElementById('sbSecRow');
+        const sbRoleRow = document.getElementById('sbRoleRow');
+        function syncRolePills() {
+          if (!sbRoleRow) return;
+          sbRoleRow.querySelectorAll('.pill-btn').forEach(b => {
+            b.classList.toggle('active', b.getAttribute('data-sb-role') === activeRoleFilter);
+          });
+        }
+        function syncSecPills() {
+          if (!sbSecRow) return;
+          sbSecRow.querySelectorAll('.pill-btn').forEach(b => {
+            b.classList.toggle('active', b.getAttribute('data-sb-sec') === activeSandboxSector);
+          });
+        }
         function refreshSandbox() {
-          document.getElementById('sbGrid').innerHTML = renderSandboxCards(sbMap);
-          bindStockClicks();
+          const grid = document.getElementById('sbGrid');
+          if (!grid) return;
+          grid.innerHTML = renderSandboxCards(sbMap);
+        }
+        function applyRoleFilter(key) {
+          activeRoleFilter = key || '__ALL__';
+          syncRolePills();
+          refreshSandbox();
         }
         function bindStockClicks() {
-          document.querySelectorAll('[data-st-sec]').forEach(el => {
-            el.addEventListener('click', () => {
-              const sec = el.getAttribute('data-st-sec');
-              const idx = Number(el.getAttribute('data-st-idx'));
-              if (sbMap[sec] && sbMap[sec][idx]) openStockDrawer(sbMap[sec][idx], sec);
-            });
+          const grid = document.getElementById('sbGrid');
+          if (!grid || grid.dataset.bound === '1') return;
+          grid.dataset.bound = '1';
+          grid.addEventListener('click', function (e) {
+            const tagEl = e.target.closest('[data-role-key]');
+            if (tagEl && grid.contains(tagEl)) {
+              e.preventDefault();
+              e.stopPropagation();
+              applyRoleFilter(tagEl.getAttribute('data-role-key') || '__ALL__');
+              return;
+            }
+            const card = e.target.closest('[data-st-sec]');
+            if (!card || !grid.contains(card)) return;
+            const sec = card.getAttribute('data-st-sec');
+            const idx = Number(card.getAttribute('data-st-idx'));
+            if (sbMap[sec] && sbMap[sec][idx]) openStockDrawer(sbMap[sec][idx], sec);
           });
         }
         bindStockClicks();
 
-        const sbSecRow = document.getElementById('sbSecRow');
         if (sbSecRow) {
           sbSecRow.addEventListener('click', e => {
             const btn = e.target.closest('[data-sb-sec]');
             if (!btn) return;
             activeSandboxSector = btn.getAttribute('data-sb-sec');
-            sbSecRow.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b === btn));
+            syncSecPills();
             refreshSandbox();
           });
         }
 
-        const sbRoleRow = document.getElementById('sbRoleRow');
         if (sbRoleRow) {
           sbRoleRow.addEventListener('click', e => {
             const btn = e.target.closest('[data-sb-role]');
             if (!btn) return;
-            activeRoleFilter = btn.getAttribute('data-sb-role');
-            sbRoleRow.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b === btn));
-            refreshSandbox();
+            applyRoleFilter(btn.getAttribute('data-sb-role') || '__ALL__');
           });
         }
 
