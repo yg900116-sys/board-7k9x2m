@@ -859,16 +859,98 @@
       min-width: 0;
       margin-top: 2px;
     }
+
     .pioneer-item {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 2px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: visible;
+      white-space: normal;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .pioneer-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      white-space: nowrap;
+    }
+    .dim5-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      min-width: 0;
+    }
+    .dim5-chip {
+      font-size: 10px;
+      line-height: 1.3;
+      color: var(--text-sub);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      white-space: nowrap;
+    }
+    .chart-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin: 8px 0 0;
+      line-height: 1.55;
+    }
+    .chart-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .chart-box {
+      background-color: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 8px 8px;
+      min-width: 0;
+    }
+    .chart-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin: 0 0 6px;
+    }
+    .chart-host {
+      width: 100%;
+      height: 210px;
+      min-width: 0;
+    }
+    .chart-host svg {
+      display: block;
+      width: 100%;
+      height: 210px;
+    }
+    #sbSecRow.filter-row {
+      flex-wrap: wrap;
+      overflow: visible;
+    }
+    .pioneer-item {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 2px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: visible;
+      white-space: normal;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .pioneer-top {
       display: flex;
       align-items: center;
       gap: 6px;
       min-width: 0;
       max-width: 100%;
-      overflow: hidden;
-      white-space: nowrap;
-      font-size: 11px;
-      line-height: 1.35;
     }
     .pioneer-item .p-name {
       flex: 1 1 auto;
@@ -1052,13 +1134,11 @@
       .watch-list, .stock-grid { grid-template-columns: minmax(0, 1fr); }
       .kv-grid { grid-template-columns: minmax(0, 1fr); }
       .filter-row {
-        flex-wrap: nowrap;
-        overflow-x: auto;
+        flex-wrap: wrap;
+        overflow: visible;
         padding-bottom: 4px;
-        scrollbar-width: none;
-        -webkit-overflow-scrolling: touch;
       }
-      .filter-row::-webkit-scrollbar { display: none; }
+      .chart-grid { grid-template-columns: minmax(0, 1fr); }
       .drawer {
         top: auto;
         bottom: 0;
@@ -1496,6 +1576,7 @@
       }
 
       function closeDrawer() {
+        teardownCharts();
         document.getElementById('drawerMask').classList.remove('open');
         document.getElementById('drawer').classList.remove('open');
         document.getElementById('drawer').setAttribute('aria-hidden', 'true');
@@ -1534,6 +1615,343 @@
           }
         });
         return map;
+      }
+
+      const BOARD_QUALITY_RANK = { '换手': 4, '换手板': 4, '回封': 3, 'T字': 2, 'T字板': 2, '一字': 1, '一字板': 1 };
+      let chartObservers = [];
+      let chartTimer = null;
+
+      function pnlRatio(numer, denom) {
+        if (numer === null || numer === undefined || numer === '' || denom === null || denom === undefined || denom === '') return null;
+        const n = Number(numer);
+        const d = Number(denom);
+        if (!Number.isFinite(n) || !Number.isFinite(d) || d === 0) return null;
+        return n / d;
+      }
+
+      function boardMonthKey(dateStr) {
+        const d = dateStr || ((currentData && currentData.meta && currentData.meta.date) || '');
+        return String(d).slice(0, 7);
+      }
+
+      function buildDailySeries(acc) {
+        const month = boardMonthKey();
+        const cal = asArray(acc && acc.daily_calendar).slice().sort(function (a, b) {
+          return String(a.trade_date || a.date || '').localeCompare(String(b.trade_date || b.date || ''));
+        });
+        const mtd = asArray((acc && (acc.mtd_daily || acc.mtd_daily_pnl)) || []);
+        const pnlMap = {};
+        mtd.forEach(function (r) {
+          const d = r.date || r.trade_date;
+          if (!d) return;
+          if (r.daily_pnl !== null && r.daily_pnl !== undefined && r.daily_pnl !== '') pnlMap[d] = r.daily_pnl;
+          else if (r.real_pnl !== null && r.real_pnl !== undefined && r.real_pnl !== '') pnlMap[d] = r.real_pnl;
+        });
+        const navs = [];
+        cal.forEach(function (r) {
+          const d = String(r.trade_date || r.date || '');
+          if (!d) return;
+          const nav = r.net_asset !== null && r.net_asset !== undefined ? r.net_asset : r.net_assets;
+          navs.push({ date: d, nav: nav });
+        });
+        const out = [];
+        navs.forEach(function (row, i) {
+          if (!row.date.startsWith(month)) return;
+          const prev = i > 0 ? navs[i - 1].nav : null;
+          const hasPnl = Object.prototype.hasOwnProperty.call(pnlMap, row.date);
+          const pnl = hasPnl ? pnlMap[row.date] : null;
+          out.push({
+            date: row.date,
+            label: row.date.slice(5),
+            pnl: pnl,
+            prev_net_asset: prev,
+            pnl_ratio: hasPnl ? pnlRatio(pnl, prev) : null
+          });
+        });
+        if (out.length) return out;
+        // fallback to precomputed series, still only current month, never invent ratio from same-day NAV
+        return asArray(acc && acc.chart_daily).filter(function (r) {
+          return String(r.date || '').startsWith(month);
+        }).map(function (r) {
+          const prev = r.prev_net_asset;
+          const pnl = r.pnl !== null && r.pnl !== undefined ? r.pnl : r.daily_pnl;
+          return {
+            date: r.date,
+            label: String(r.date || '').slice(5),
+            pnl: pnl,
+            prev_net_asset: prev,
+            pnl_ratio: r.pnl_ratio != null ? r.pnl_ratio : pnlRatio(pnl, prev)
+          };
+        });
+      }
+
+      function buildMonthlySeries(acc) {
+        const ledger = asArray(acc && acc.monthly_ledger);
+        if (ledger.length) {
+          return ledger.map(function (m, i) {
+            const prevEnd = i > 0 ? ledger[i - 1].end_net_asset : null;
+            const pnl = m.real_pnl;
+            return {
+              month: m.month,
+              label: String(m.month || '').slice(5) || String(m.month || ''),
+              pnl: pnl,
+              prev_end_net_asset: prevEnd,
+              pnl_ratio: pnlRatio(pnl, prevEnd)
+            };
+          });
+        }
+        return asArray(acc && acc.chart_monthly).map(function (m, i, arr) {
+          const prevEnd = m.prev_end_net_asset != null ? m.prev_end_net_asset : (i > 0 ? arr[i - 1].end_net_asset : null);
+          const pnl = m.pnl != null ? m.pnl : m.real_pnl;
+          return {
+            month: m.month,
+            label: String(m.month || '').slice(5) || String(m.month || ''),
+            pnl: pnl,
+            prev_end_net_asset: prevEnd,
+            pnl_ratio: m.pnl_ratio != null ? m.pnl_ratio : pnlRatio(pnl, prevEnd)
+          };
+        });
+      }
+
+      function amountYi(st) {
+        if (!st || typeof st !== 'object') return null;
+        if (st.amount_yi !== null && st.amount_yi !== undefined && st.amount_yi !== '' && Number.isFinite(Number(st.amount_yi))) return Number(st.amount_yi);
+        if (st.amount !== null && st.amount !== undefined && st.amount !== '' && Number.isFinite(Number(st.amount))) return Number(st.amount) / 1e8;
+        return null;
+      }
+
+      function identSortKey(st) {
+        if (!st || typeof st !== 'object') return [0, 0, 0, -1e9, -1, -1e9];
+        let daysN = 0;
+        if (st.limit_days !== null && st.limit_days !== undefined && st.limit_days !== '' && Number.isFinite(Number(st.limit_days))) daysN = Number(st.limit_days);
+        const hasHeight = (st.limit_days !== null && st.limit_days !== undefined && st.limit_days !== '') || Boolean(st.is_zt);
+        const cm20 = st.is_20cm === true ? 1 : 0;
+        const height = daysN + cm20;
+        const q = BOARD_QUALITY_RANK[String(st.board_type || '').trim()] || 0;
+        let minutes = 1e9;
+        if (st.zt_time) {
+          const parts = String(st.zt_time).split(':');
+          const hh = Number(parts[0]);
+          const mm = Number(parts[1]);
+          if (Number.isFinite(hh) && Number.isFinite(mm)) minutes = hh * 60 + mm;
+        }
+        const yi = amountYi(st);
+        const amt = yi !== null ? yi : -1;
+        let retN = -1e9;
+        if (st.ret_5d !== null && st.ret_5d !== undefined && st.ret_5d !== '' && Number.isFinite(Number(st.ret_5d))) retN = Number(st.ret_5d);
+        return [hasHeight ? 1 : 0, height, q, -minutes, amt, retN];
+      }
+
+      function cmpIdentKey(a, b) {
+        for (let i = 0; i < a.length; i++) {
+          if (a[i] > b[i]) return -1;
+          if (a[i] < b[i]) return 1;
+        }
+        return 0;
+      }
+
+      function sortStocks(rows) {
+        return asArray(rows).slice().sort(function (x, y) { return cmpIdentKey(identSortKey(x), identSortKey(y)); });
+      }
+
+      function fmtLimitBoard(st) {
+        if (!st || typeof st !== 'object') return '—';
+        if (st.limit_days !== null && st.limit_days !== undefined && st.limit_days !== '' && Number.isFinite(Number(st.limit_days)) && Number(st.limit_days) > 0) {
+          return String(Number(st.limit_days)) + '板';
+        }
+        if (st.is_zt) return '涨停';
+        return '—';
+      }
+
+      function fmtBoardType(t) {
+        if (t === null || t === undefined || t === '') return '—';
+        const s = String(t);
+        if (s === '换手') return '换手板';
+        return s;
+      }
+
+      function fmtAmountYi(st) {
+        const yi = amountYi(st);
+        if (yi === null) return '—';
+        return yi.toFixed(2) + ' 亿';
+      }
+
+      function renderDim5(st) {
+        const ret = (st && st.ret_5d !== null && st.ret_5d !== undefined && st.ret_5d !== '' && Number.isFinite(Number(st.ret_5d)))
+          ? ('近5日 ' + fmtSignedPct(st.ret_5d))
+          : '近5日 —';
+        return '<div class="dim5-row">' +
+          '<span class="dim5-chip">' + esc(fmtLimitBoard(st)) + '</span>' +
+          '<span class="dim5-chip">' + esc(fmtBoardType(st && st.board_type)) + '</span>' +
+          '<span class="dim5-chip num">' + esc((st && st.zt_time) ? String(st.zt_time) : '—') + '</span>' +
+          '<span class="dim5-chip num">' + esc(fmtAmountYi(st)) + '</span>' +
+          '<span class="dim5-chip num ' + pctClass(st && st.ret_5d) + '">' + esc(ret) + '</span>' +
+        '</div>';
+      }
+
+      function collectSectorNames(data) {
+        const names = [];
+        const seen = {};
+        function add(n) {
+          const s = String(n || '').trim();
+          if (!s || seen[s]) return;
+          seen[s] = true;
+          names.push(s);
+        }
+        const secs = (data && data.sectors) || {};
+        asArray(secs.focus).forEach(function (s) { add(getSectorName(s)); });
+        asArray(secs.watch).forEach(function (s) { add(getSectorName(s)); });
+        asArray(secs.previous_focus || secs.previous_focus_sectors).forEach(function (s) { add(getSectorName(s)); });
+        Object.keys(normalizeSandbox((data && data.sandbox) || {})).forEach(add);
+        return names;
+      }
+
+      function mergeStockPreferRich(a, b) {
+        const out = Object.assign({}, a || {}, b || {});
+        ['limit_days', 'board_type', 'zt_time', 'ret_5d', 'is_20cm', 'is_zt', 'amount_yi', 'amount', 'role_tags', 'dims_5', 'one_line_feature', 'kpl_reason'].forEach(function (k) {
+          if ((out[k] === null || out[k] === undefined || out[k] === '' || (Array.isArray(out[k]) && !out[k].length)) && a && a[k] != null && a[k] !== '') out[k] = a[k];
+        });
+        if (out.amount_yi == null) {
+          const yi = amountYi(out);
+          if (yi != null) out.amount_yi = yi;
+        }
+        return out;
+      }
+
+      function stocksForSector(data, name) {
+        const sb = normalizeSandbox((data && data.sandbox) || {});
+        if (sb[name] && sb[name].length) return sortStocks(sb[name]);
+        const secs = (data && data.sectors) || {};
+        const all = asArray(secs.focus).concat(asArray(secs.watch), asArray(secs.previous_focus || secs.previous_focus_sectors));
+        const hit = all.find(function (s) { return getSectorName(s) === name; });
+        if (!hit) return [];
+        const byCode = {};
+        function add(st) {
+          if (!st || typeof st !== 'object') return;
+          const key = st.code || st.stock_code || st.name;
+          if (!key) return;
+          byCode[key] = byCode[key] ? mergeStockPreferRich(byCode[key], st) : st;
+        }
+        asArray(hit.a_leaders).forEach(add);
+        asArray(hit.b_anchors).forEach(add);
+        asArray(hit.survivors).forEach(add);
+        return sortStocks(Object.keys(byCode).map(function (k) { return byCode[k]; }));
+      }
+
+      function buildSectorStockMap(data) {
+        const map = {};
+        collectSectorNames(data).forEach(function (n) {
+          map[n] = stocksForSector(data, n);
+        });
+        return map;
+      }
+
+      function teardownCharts() {
+        chartObservers.forEach(function (o) { try { o.disconnect(); } catch (e) {} });
+        chartObservers = [];
+        if (chartTimer) { clearTimeout(chartTimer); chartTimer = null; }
+      }
+
+      function niceTicks(min, max, count) {
+        const span = max - min || 1;
+        const step0 = span / (count || 4);
+        const mag = Math.pow(10, Math.floor(Math.log10(Math.abs(step0) || 1)));
+        const residual = step0 / mag;
+        const step = (residual >= 5 ? 5 : residual >= 2 ? 2 : 1) * mag;
+        const tmin = Math.floor(min / step) * step;
+        const tmax = Math.ceil(max / step) * step;
+        const ticks = [];
+        for (let v = tmin; v <= tmax + step * 0.5; v += step) ticks.push(v);
+        return { min: tmin, max: tmax, ticks: ticks };
+      }
+
+      function fmtAxisVal(v, mode) {
+        if (mode === 'ratio') return (v * 100).toFixed(Math.abs(v * 100) >= 10 ? 0 : 1) + '%';
+        const abs = Math.abs(v);
+        if (abs >= 10000) return (v / 10000).toFixed(abs >= 100000 ? 0 : 1) + '万';
+        if (abs >= 1000) return (v / 1000).toFixed(1) + 'k';
+        return String(Math.round(v));
+      }
+
+      function renderSvgChart(series, mode, width) {
+        const W = Math.max(240, width || 320);
+        const H = 210;
+        const padL = 48, padR = 8, padT = 12, padB = 32;
+        const iw = Math.max(40, W - padL - padR);
+        const ih = H - padT - padB;
+        const n = series.length;
+        if (!n) return '<div class="empty-state">暂无数据</div>';
+        const vals = series.map(function (p) { return mode === 'ratio' ? p.pnl_ratio : p.pnl; });
+        const numeric = vals.filter(function (v) { return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)); }).map(Number);
+        let rawMax = numeric.length ? Math.max.apply(null, numeric.concat([0])) : 0;
+        let rawMin = numeric.length ? Math.min.apply(null, numeric.concat([0])) : 0;
+        if (rawMax === 0 && rawMin === 0) { rawMax = 1; rawMin = -1; }
+        const nice = niceTicks(rawMin, rawMax, 4);
+        const max = nice.max, min = nice.min, span = max - min || 1;
+        function yOf(v) { return padT + ih * (1 - (v - min) / span); }
+        const zeroY = yOf(0);
+        const slot = iw / n;
+        const barW = Math.max(2, Math.min(22, slot * 0.62));
+        let grid = '';
+        nice.ticks.forEach(function (tv) {
+          const y = yOf(tv);
+          grid += '<line x1="' + padL + '" x2="' + (padL + iw) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#222c3f" stroke-width="1"/>';
+          grid += '<text x="' + (padL - 4) + '" y="' + (y + 3).toFixed(1) + '" text-anchor="end" fill="#8496b0" font-size="10">' + esc(fmtAxisVal(tv, mode)) + '</text>';
+        });
+        grid += '<line x1="' + padL + '" x2="' + (padL + iw) + '" y1="' + zeroY.toFixed(1) + '" y2="' + zeroY.toFixed(1) + '" stroke="#4b6186" stroke-width="1"/>';
+        let bars = '';
+        let labels = '';
+        const labelEvery = n > 14 ? 2 : 1;
+        series.forEach(function (p, i) {
+          const v = vals[i];
+          const cx = padL + slot * (i + 0.5);
+          const lab = p.label || '';
+          if (i % labelEvery === 0 || i === n - 1) {
+            labels += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" fill="#8496b0" font-size="9">' + esc(lab) + '</text>';
+          }
+          if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) {
+            bars += '<text x="' + cx.toFixed(1) + '" y="' + (zeroY - 6).toFixed(1) + '" text-anchor="middle" fill="#8496b0" font-size="10">—</text>';
+            return;
+          }
+          const num = Number(v);
+          const y = yOf(num);
+          const top = Math.min(y, zeroY);
+          const h = Math.max(1, Math.abs(zeroY - y));
+          const color = num > 0 ? '#ef4444' : (num < 0 ? '#10b981' : '#8496b0');
+          const tip = lab + '  ' + (mode === 'ratio' ? fmtSignedPct(num * 100) : fmtWan(num));
+          bars += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + color + '" rx="1"><title>' + esc(tip) + '</title></rect>';
+        });
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="收益图">' + grid + bars + labels + '</svg>';
+      }
+
+      function mountChart(el, series, mode) {
+        if (!el) return;
+        function draw() {
+          const w = Math.max(el.clientWidth || 0, 240);
+          el.innerHTML = renderSvgChart(series, mode, w);
+        }
+        draw();
+        if (typeof ResizeObserver !== 'undefined') {
+          const ro = new ResizeObserver(function () {
+            if (chartTimer) clearTimeout(chartTimer);
+            chartTimer = setTimeout(draw, 90);
+          });
+          ro.observe(el);
+          chartObservers.push(ro);
+        }
+      }
+
+      function mountAccountCharts(tab, acc) {
+        teardownCharts();
+        if (tab === 'daily') {
+          const series = buildDailySeries(acc);
+          mountChart(document.getElementById('chartDailyAmt'), series, 'amount');
+          mountChart(document.getElementById('chartDailyRatio'), series, 'ratio');
+        } else {
+          const series = buildMonthlySeries(acc);
+          mountChart(document.getElementById('chartMonthlyAmt'), series, 'amount');
+          mountChart(document.getElementById('chartMonthlyRatio'), series, 'ratio');
+        }
       }
 
       function renderFeishuDrawer() {
@@ -1585,74 +2003,53 @@
       /* === 1. 账户与风控抽屉 === */
       function openAccountDrawer(defaultTab) {
         const acc = (currentData && currentData.account) || {};
-        const daily = asArray(acc.daily_calendar);
-        const monthly = asArray(acc.monthly_ledger);
+        const note = '盈亏比分母：逐日用前一交易日净资产，每月用前一月期末净资产；没有前一单位时显示 —，不用当天或当月净资产顶替。金额取已剔除银证转账后的真实盈亏。';
 
         function buildBody(tab) {
           let content = '';
           if (tab === 'daily') {
-            if (!daily.length) {
-              content = '<div class="empty-state">暂无本月逐日实盘记录（导入中信流水或发账户截图后自动亮起）</div>';
+            const series = buildDailySeries(acc);
+            if (!series.length) {
+              content = '<div class="empty-state">暂无本月逐日实盘记录（导入流水或发账户截图后自动亮起）</div>';
             } else {
-              const rows = daily.map(d => {
-                const pnl = d.daily_pnl ?? d.real_pnl ?? d.pnl;
-                const ret = d.daily_return_pct ?? d.return_pct;
-                const tr = d.net_transfer ?? ((Number(d.transfer_in || 0) - Number(d.transfer_out || 0)) || 0);
-                return '<tr>' +
-                  '<td class="num">' + esc(d.date || d.trade_date || '—') + '</td>' +
-                  '<td class="num">' + fmtWan(d.net_asset ?? d.net_assets) + '</td>' +
-                  '<td class="num">' + (tr ? fmtWan(tr) : '—') + '</td>' +
-                  '<td class="num ' + pctClass(pnl) + '">' + fmtWan(pnl) + '</td>' +
-                  '<td class="num ' + pctClass(ret) + '">' + fmtSignedPct(ret) + '</td>' +
-                '</tr>';
-              }).join('');
-              content = '<div class="table-scroll"><table class="data-table"><thead><tr>' +
-                '<th>日期</th><th>净资产</th><th>银证净转入</th><th>当日真实盈亏</th><th>日收益率</th>' +
-                '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+              content = '<div class="chart-grid">' +
+                '<div class="chart-box"><div class="chart-title">本月逐日 · 盈利金额</div><div class="chart-host" id="chartDailyAmt"></div></div>' +
+                '<div class="chart-box"><div class="chart-title">本月逐日 · 盈亏比</div><div class="chart-host" id="chartDailyRatio"></div></div>' +
+              '</div><p class="chart-note">' + esc(note) + '</p>';
             }
           } else {
-            if (!monthly.length) {
-              content = '<div class="empty-state">暂无月度收益台账（导入历史月度流水至 market_hub.db 后自动按 Modified Dietz 动态本金口径聚合）</div>';
+            const series = buildMonthlySeries(acc);
+            if (!series.length) {
+              content = '<div class="empty-state">暂无每月收益记录（导入历史月度流水后自动亮起）</div>';
             } else {
-              const rows = monthly.map(m => {
-                const flags = [];
-                if (m.capital_fallback) flags.push('<span class="tag tag-warn">日均兜底</span>');
-                if (m.risk_flag) flags.push('<span class="tag tag-danger">' + esc(m.risk_flag) + '</span>');
-                const ant = m.ant_move_out ? ' <span class="tag tag-info">蚂蚁' + fmtWan(m.ant_move_out) + '</span>' : '';
-                return '<tr>' +
-                  '<td class="num"><strong>' + esc(m.month || '—') + '</strong></td>' +
-                  '<td class="num">' + fmtWan(m.start_net_asset) + '</td>' +
-                  '<td class="num">' + fmtWan(m.transfer_in) + '</td>' +
-                  '<td class="num">' + fmtWan(m.transfer_out) + ant + '</td>' +
-                  '<td class="num">' + fmtWan(m.dynamic_capital) + '</td>' +
-                  '<td class="num ' + pctClass(m.real_pnl) + '">' + fmtWan(m.real_pnl) + '</td>' +
-                  '<td class="num ' + pctClass(m.real_return_pct) + '">' + fmtSignedPct(m.real_return_pct) + '</td>' +
-                  '<td class="num">' + fmtWan(m.end_net_asset) + '</td>' +
-                  '<td class="num">' + (m.margin_intensity_pct != null ? fmtNum(m.margin_intensity_pct, 1, '%') : '—') + '</td>' +
-                  '<td>' + (flags.join(' ') || '—') + '</td>' +
-                '</tr>';
-              }).join('');
-              content = '<div class="d-block" style="padding:10px;font-size:12px;color:#a8b8cf;">口径说明：月度真实盈亏已剔除银证转入/转出干扰；动态本金按 Modified Dietz 资金时间加权计算。</div>' +
-                '<div class="table-scroll"><table class="data-table" style="min-width:820px;"><thead><tr>' +
-                '<th>月份</th><th>期初净资产</th><th>银证转入</th><th>银证转出</th><th>动态本金</th><th>真实盈亏</th><th>真实收益率</th><th>期末净资产</th><th>融资强度</th><th>风控标</th>' +
-                '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+              content = '<div class="chart-grid">' +
+                '<div class="chart-box"><div class="chart-title">每月收益 · 盈利金额</div><div class="chart-host" id="chartMonthlyAmt"></div></div>' +
+                '<div class="chart-box"><div class="chart-title">每月收益 · 盈亏比</div><div class="chart-host" id="chartMonthlyRatio"></div></div>' +
+              '</div><p class="chart-note">' + esc(note) + '</p>';
             }
           }
           return '<div class="drawer-tabs">' +
-            '<button type="button" class="pill-btn ' + (tab === 'daily' ? 'active' : '') + '" data-acc-tab="daily">本月逐日明细</button>' +
-            '<button type="button" class="pill-btn ' + (tab === 'monthly' ? 'active' : '') + '" data-acc-tab="monthly">每月收益台账（动态本金）</button>' +
+            '<button type="button" class="pill-btn ' + (tab === 'daily' ? 'active' : '') + '" data-acc-tab="daily">本月逐日</button>' +
+            '<button type="button" class="pill-btn ' + (tab === 'monthly' ? 'active' : '') + '" data-acc-tab="monthly">每月收益</button>' +
             '</div>' + content;
         }
 
-        openDrawer('🛡️ 账户收益与月度台账', buildBody(defaultTab || 'monthly'));
+        const tab0 = defaultTab || 'monthly';
+        teardownCharts();
+        openDrawer('🛡️ 账户收益与月度台账', buildBody(tab0));
+        mountAccountCharts(tab0, acc);
         const body = document.getElementById('drawerBody');
         body.onclick = function (e) {
           const btn = e.target.closest('[data-acc-tab]');
-          if (btn) body.innerHTML = buildBody(btn.getAttribute('data-acc-tab'));
+          if (!btn) return;
+          const tab = btn.getAttribute('data-acc-tab');
+          teardownCharts();
+          body.innerHTML = buildBody(tab);
+          mountAccountCharts(tab, acc);
         };
       }
 
-      /* === 2. 大势下钻抽屉 === */
+      /* === 2. 大势下钻抽屉 === */      /* === 2. 大势下钻抽屉 === */
       function openMacroDrawer() {
         const m = (currentData && currentData.macro) || {};
         const raw = m.indicators_raw || {};
@@ -1688,7 +2085,7 @@
 
       /* === 3. 板块下钻抽屉 === */
       function renderMiniStockList(list, title) {
-        const arr = asArray(list);
+        const arr = sortStocks(asArray(list));
         if (!arr.length) return '';
         const rows = arr.map(item => {
           if (typeof item === 'string') {
@@ -1697,17 +2094,14 @@
           const name = item.name || item.stock_name || item.code || '—';
           const code = item.code || item.stock_code || '';
           const pct = item.pct_chg ?? item.pct;
-          const extras = [];
-          if (item.limit_days && Number(item.limit_days) > 0) extras.push('<span class="tag tag-up">' + esc(item.limit_days) + '连板</span>');
-          else if (item.is_zt) extras.push('<span class="tag tag-up">涨停</span>');
-          if (item.amount != null) extras.push('<span class="tag num">' + esc(fmtAmt(item.amount)) + '</span>');
-          return '<div class="mini-stock-row">' +
+          return '<div class="mini-stock-row" style="flex-wrap:wrap;align-items:flex-start;">' +
             '<div class="ms-left"><span class="ms-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
               (code ? '<span class="text-muted num">' + esc(code) + '</span>' : '') + '</div>' +
             '<div class="ms-right">' +
-              extras.join('') +
+              '<span class="tag tag-up">' + esc(fmtLimitBoard(item)) + '</span>' +
               (pct != null ? '<strong class="num ' + pctClass(pct) + '">' + fmtSignedPct(pct) + '</strong>' : '') +
             '</div>' +
+            '<div style="flex:1 0 100%;margin-top:4px;">' + renderDim5(item) + '</div>' +
           '</div>';
         }).join('');
         return '<div class="d-block"><div class="d-block-title">' + esc(title) + '</div><div class="mini-stock-list">' + rows + '</div></div>';
@@ -1719,6 +2113,7 @@
           'name', 'sector_name', 'sector', 'theme', 'title', 'theme_name',
           'history_5d', 'survivors', 'slices', 'trace', 'analysis', 'summary', 'reason', 'comment', 'note',
           'merged_siblings', 'active_branches', 'a_leaders', 'b_anchors',
+          'theme_id', 'merged_theme_ids', 'theme_ids', 'kpl_id', 'source', 'source_note', 'weight_formula',
           'combo_badge', 'info_badge', 'evidence_badge', 'info_tier', 'source_tier', 'market_status', 'market_confirm', 'intel_trace', 'info_trace', 'evidence', 'info_source', 'source_name', 'key_numbers', 'claim_summary', 'source_url'
         ]);
 
@@ -1794,6 +2189,7 @@
           '<div class="tags-wrap" style="margin-bottom:8px;">' + renderIntelBadge(st) + (tags || '<span class="tag">常规观察</span>') + '</div>' +
           '<div style="font-size:13px;color:#f1f5f9;">' + esc(fmtSmartVal(st.one_line_feature)) + '</div></div>' +
           intelHtml +
+          '<div class="d-block"><div class="d-block-title">连板辨识（几板 / 板质 / 上板时间 / 成交额 / 近5日涨幅）</div>' + renderDim5(st) + '</div>' +
           '<div class="d-block"><div class="d-block-title">开盘啦逻辑与核心锚点</div><div class="kv-grid">' +
           '<div class="kv-item"><div class="kv-k">所属板块 / 细分分支</div><div class="kv-v">' + esc(sectorName) + (st.kpl_branch ? ' · ' + esc(fmtSmartVal(st.kpl_branch)) : '') + '</div></div>' +
           '<div class="kv-item"><div class="kv-k">当日涨跌幅</div><div class="kv-v num ' + pctClass(pct) + '">' + fmtSignedPct(pct) + '</div></div>' +
@@ -1823,15 +2219,15 @@
 
         const html =
           intelHtml +
-          '<div class="d-block"><div class="d-block-title">① 触发前提（IF）</div><div style="font-size:13px;line-height:1.6;">' + esc(fmtSmartVal(pb.trigger_if)) + '</div></div>' +
-          '<div class="d-block"><div class="d-block-title">② 双标的配置（纯度锚 + 强势锚）</div><div class="kv-grid">' + (tHtml || '<div class="text-muted">未配置具体标的（请检查当日剧本数据）</div>') + '</div></div>' +
-          '<div class="d-block"><div class="d-block-title">③ 精确扣扳机信号（THEN · 15分钟反背离）</div><div style="font-size:13px;line-height:1.6;">' + esc(fmtSmartVal(pb.entry_then)) + '</div></div>' +
-          '<div class="d-block"><div class="d-block-title">④ 仓位与止损防守闭环</div><div class="kv-grid">' +
+          '<div class="d-block"><div class="d-block-title">① 触发条件</div><div style="font-size:13px;line-height:1.6;">' + esc(fmtSmartVal(pb.trigger_if)) + '</div></div>' +
+          '<div class="d-block"><div class="d-block-title">② 备选标的</div><div class="kv-grid">' + (tHtml || '<div class="text-muted">未指定具体标的</div>') + '</div></div>' +
+          '<div class="d-block"><div class="d-block-title">③ 怎么买</div><div style="font-size:13px;line-height:1.6;">' + esc(fmtSmartVal(pb.entry_then)) + '</div></div>' +
+          '<div class="d-block"><div class="d-block-title">④ 仓位与止损</div><div class="kv-grid">' +
             '<div class="kv-item"><div class="kv-k">建议仓位</div><div class="kv-v text-warn">' + esc(fmtSmartVal(pb.position_pct)) + '</div></div>' +
             '<div class="kv-item"><div class="kv-k">15分钟谷底与硬止损</div><div class="kv-v text-up">' + esc(fmtSmartVal(pb.stop_loss_anchor)) + '</div></div>' +
           '</div></div>' +
-          '<div class="d-block" style="border-color:rgba(239,68,68,0.4);"><div class="d-block-title" style="color:#fca5a5;">⑤ 失效放弃开关（NOT）</div><div style="font-size:13px;color:#fecaca;line-height:1.6;">' + esc(fmtSmartVal(pb.invalidate_not)) + '</div></div>';
-        openDrawer('🎯 ' + (pb.title || pb.name || ('作战剧本 ' + (idx + 1))), html);
+          '<div class="d-block" style="border-color:rgba(239,68,68,0.4);"><div class="d-block-title" style="color:#fca5a5;">⑤ 何时放弃</div><div style="font-size:13px;color:#fecaca;line-height:1.6;">' + esc(fmtSmartVal(pb.invalidate_not)) + '</div></div>';
+        openDrawer('🎯 ' + (pb.title || pb.name || ('买点剧本 ' + (idx + 1))), html);
       }
 
       /* === 6. 持仓三档剧本下钻抽屉 === */
@@ -1870,8 +2266,7 @@
           (meta.generated_at ? ' · 更新 ' + String(meta.generated_at).slice(11, 16) : '') +
           (isCal ? ' · 晚间已校准' : '');
 
-        const sbMap = normalizeSandbox(data.sandbox || {});
-        const secNames = Object.keys(sbMap);
+        const secNames = collectSectorNames(data);
         activeSandboxSector = secNames.length ? secNames[0] : '__ALL__';
         activeRoleFilter = '__ALL__';
 
@@ -2078,11 +2473,12 @@
       }
 
       function buildSandboxSection(rawSandbox) {
-        const sbMap = normalizeSandbox(rawSandbox);
-        const secNames = Object.keys(sbMap);
+        const data = currentData || { sandbox: rawSandbox, sectors: {} };
+        const sbMap = buildSectorStockMap(data);
+        const secNames = collectSectorNames(data);
 
         const secBtns = secNames.map(n =>
-          '<button type="button" class="pill-btn ' + (activeSandboxSector === n ? 'active' : '') + '" data-sb-sec="' + esc(n) + '">' + esc(n) + ' (' + sbMap[n].length + ')</button>'
+          '<button type="button" class="pill-btn ' + (activeSandboxSector === n ? 'active' : '') + '" data-sb-sec="' + esc(n) + '">' + esc(n) + ' (' + ((sbMap[n] && sbMap[n].length) || 0) + ')</button>'
         ).concat(['<button type="button" class="pill-btn ' + (activeSandboxSector === '__ALL__' ? 'active' : '') + '" data-sb-sec="__ALL__">全部板块</button>']).join('');
 
         const roleBtns = ROLE_FILTERS.map(r =>
@@ -2090,7 +2486,7 @@
         ).join('');
 
         return '<section class="section" id="sec-sandbox">' +
-          '<div class="section-head"><h2 class="section-title"><span class="step-badge">④ 点</span>6 路多维辨识度沙盘</h2><span class="text-muted" style="font-size:12px;">左右滑选板块/角色 · 点击卡片下钻</span></div>' +
+          '<div class="section-head"><h2 class="section-title"><span class="step-badge">④ 点</span>6 路多维辨识度沙盘</h2><span class="text-muted" style="font-size:12px;">全部板块可点选切换，支持换行 · 点击卡片或角色标签筛选</span></div>' +
           '<div class="filter-row" id="sbSecRow">' + secBtns + '</div>' +
           '<div class="filter-row" id="sbRoleRow">' + roleBtns + '</div>' +
           '<div class="stock-grid" id="sbGrid">' + renderSandboxCards(sbMap) + '</div>' +
@@ -2124,20 +2520,21 @@
       }
 
       function renderPioneerList(list, limit) {
-        const arr = asArray(list).slice(0, limit || 8);
+        const arr = sortStocks(asArray(list)).slice(0, limit || 8);
         if (!arr.length) return '';
         const rows = arr.map(function (item) {
           if (typeof item === 'string') {
-            return '<div class="pioneer-item"><span class="p-name" title="' + esc(item) + '">' + esc(item) + '</span></div>';
+            return '<div class="pioneer-item"><div class="pioneer-top"><span class="p-name" title="' + esc(item) + '">' + esc(item) + '</span></div></div>';
           }
           const name = item.name || item.stock_name || item.code || '—';
           const pct = item.pct_chg != null ? item.pct_chg : item.pct;
-          const days = Number(item.limit_days || 0);
-          const ban = days >= 2 ? (days + '板') : (item.is_zt ? '涨停' : '');
+          const ban = fmtLimitBoard(item);
           return '<div class="pioneer-item">' +
-            '<span class="p-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
-            (ban ? '<span class="p-ban">' + esc(ban) + '</span>' : '') +
-            (pct != null ? '<span class="p-pct num ' + pctClass(pct) + '">' + fmtSignedPct(pct) + '</span>' : '') +
+            '<div class="pioneer-top">' +
+              '<span class="p-name" title="' + esc(name) + '">' + esc(name) + '</span>' +
+              '<span class="p-ban">' + esc(ban) + '</span>' +
+              (pct != null ? '<span class="p-pct num ' + pctClass(pct) + '">' + fmtSignedPct(pct) + '</span>' : '') +
+            '</div>' + renderDim5(item) +
           '</div>';
         }).join('');
         return '<div class="pioneer-list">' + rows + '</div>';
@@ -2191,6 +2588,7 @@
               '<span class="stock-pct num ' + pctClass(pct) + '">' + fmtSignedPct(pct) + '</span>' +
             '</div>' +
             '<div style="font-size:11px;color:#8496b0;">' + esc(item.sec) + (st.kpl_branch ? ' · ' + esc(fmtSmartVal(st.kpl_branch)) : '') + '</div>' +
+            renderDim5(st) +
             '<div class="tags-wrap">' + tagHtml + '</div>' +
             '<div class="dims-row">' + dimHtml + '</div>' +
             '<div class="stock-feat">' + esc(fmtSmartVal(st.one_line_feature || st.kpl_reason || '点击查看开盘啦逻辑与排雷明细 ›')) + '</div>' +
@@ -2222,12 +2620,12 @@
                 renderIntelBadge(pb) +
               '</div>' +
             '</div>' +
-            '<div class="pb-row"><span class="pb-key">IF 触发：</span>' + esc(fmtSmartVal(pb.trigger_if)) + '</div>' +
-            '<div class="pb-row"><span class="pb-key">双标的锚：</span><span class="text-info">' + esc(targets || '—') + '</span></div>' +
-            '<div class="pb-row"><span class="pb-key">THEN 扳机：</span>' + esc(fmtSmartVal(pb.entry_then)) + '</div>' +
-            '<div class="pb-row"><span class="pb-key text-up">NOT 失效：</span>' + esc(fmtSmartVal(pb.invalidate_not)) + '</div>' +
+            '<div class="pb-row"><span class="pb-key">触发条件：</span>' + esc(fmtSmartVal(pb.trigger_if)) + '</div>' +
+            '<div class="pb-row"><span class="pb-key">备选标的：</span><span class="text-info">' + esc(targets || '—') + '</span></div>' +
+            '<div class="pb-row"><span class="pb-key">怎么买：</span>' + esc(fmtSmartVal(pb.entry_then)) + '</div>' +
+            '<div class="pb-row"><span class="pb-key text-up">何时放弃：</span>' + esc(fmtSmartVal(pb.invalidate_not)) + '</div>' +
           '</div>';
-        }).join('') + '</div>' : '<div class="empty-state">明日无合模式买点，执行空仓观望或只卖不买纪律</div>';
+        }).join('') + '</div>' : '<div class="empty-state">明天没有合适买点，只卖不买、管住手</div>';
 
         let holdHtml = '';
         if (!holdings.length) {
@@ -2250,10 +2648,10 @@
         }
 
         return '<section class="section" id="sec-ops">' +
-          '<div class="section-head"><h2 class="section-title"><span class="step-badge">⑤ 矛</span>明日 IF-THEN 作战剧本 & 持仓应对</h2><span class="text-muted" style="font-size:12px;">点击剧本或持仓展开细则</span></div>' +
-          '<div class="posture-banner"><div class="posture-title">明日模式匹配度总开关</div><div class="posture-text">' + esc(fmtSmartVal(ops.posture)) + '</div></div>' +
+          '<div class="section-head"><h2 class="section-title"><span class="step-badge">⑤ 矛</span>明日作战指令与持仓应对</h2><span class="text-muted" style="font-size:12px;">点击买点或持仓展开细则</span></div>' +
+          '<div class="posture-banner"><div class="posture-title">明日主姿态</div><div class="posture-text">' + esc(fmtSmartVal(ops.posture)) + '</div></div>' +
           vetoHtml +
-          '<div class="sub-label"><span>🎯 条件触发型作战剧本</span></div>' +
+          '<div class="sub-label"><span>🎯 条件买点</span></div>' +
           pbCards +
           '<div class="sub-label" style="margin-top:16px;"><span>📌 当前持仓与三档应对</span></div>' +
           holdHtml +
@@ -2296,7 +2694,7 @@
           });
         });
 
-        const sbMap = normalizeSandbox(data.sandbox || {});
+        const sbMap = buildSectorStockMap(data);
         const sbSecRow = document.getElementById('sbSecRow');
         const sbRoleRow = document.getElementById('sbRoleRow');
         function syncRolePills() {
