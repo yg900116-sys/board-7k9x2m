@@ -929,6 +929,123 @@
       width: 100%;
       height: 210px;
     }
+    .sort-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0 0 10px;
+    }
+    .sort-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+    .pill-btn.sort-pill.active {
+      background-color: var(--purple-soft);
+      border-color: var(--purple-border);
+      color: #ddd6fe;
+    }
+    .cal-wrap { min-width: 0; }
+    .cal-weekdays, .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .cal-weekdays span {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 4px 0 2px;
+    }
+    .cal-cell {
+      min-height: 68px;
+      border-radius: 6px;
+      padding: 5px 4px 4px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-card);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .cal-cell.pad {
+      background: transparent;
+      border-color: transparent;
+    }
+    .cal-cell.off {
+      background-color: #0e131c;
+      border-color: #1a2230;
+    }
+    .cal-cell.up {
+      background-color: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.36);
+    }
+    .cal-cell.down {
+      background-color: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.36);
+    }
+    .cal-cell.flat {
+      background-color: rgba(132, 150, 176, 0.10);
+    }
+    .cal-day {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .cal-cell.off .cal-day { color: #4b5870; }
+    .cal-amt {
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.25;
+      word-break: break-all;
+    }
+    .cal-pct {
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.25;
+    }
+    .month-cal-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .month-cell {
+      min-height: 88px;
+      border-radius: 8px;
+      padding: 10px 8px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-card-2);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .month-cell.up {
+      background-color: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.36);
+    }
+    .month-cell.down {
+      background-color: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.36);
+    }
+    .month-cell .cal-day { font-size: 12px; font-weight: 700; color: var(--text-main); }
+    .month-cell .cal-amt { font-size: 15px; }
+    .sub-mini {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin: 6px 0 3px;
+    }
+    @media (max-width: 860px) {
+      .month-cal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .cal-cell { min-height: 62px; padding: 4px 2px; }
+      .cal-amt { font-size: 10px; }
+      .cal-pct { font-size: 10px; }
+      .month-cal-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
     #sbSecRow.filter-row {
       flex-wrap: wrap;
       overflow: visible;
@@ -1211,10 +1328,17 @@
         { key: '逻辑纯度', label: '逻辑纯度' },
         { key: '趋势活跃', label: '趋势活跃' },
         { key: '分歧活口', label: '分歧活口' },
-        { key: '20cm', label: '20cm弹性' },
-        { key: '中军', label: '大容量中军' },
-        { key: '高标风向', label: '高标与风向标' }
+        { key: '20cm弹性', label: '20cm弹性' },
+        { key: '大容量中军', label: '大容量中军' },
+        { key: '高标与风向标', label: '高标与风向标' }
       ];
+      const SORT_OPTIONS = [
+        { key: 'composite', label: '综合' },
+        { key: 'amount', label: '成交金额' },
+        { key: 'pct', label: '涨幅' },
+        { key: 'ret_5d', label: '近5日涨幅' }
+      ];
+      let activeStockSort = 'composite';
 
       /* === 中文字段字典与单位映射 === */
       const MACRO_META = {
@@ -1720,38 +1844,74 @@
         return null;
       }
 
-      function identSortKey(st) {
-        if (!st || typeof st !== 'object') return [0, 0, 0, -1e9, -1, -1e9];
-        let daysN = 0;
-        if (st.limit_days !== null && st.limit_days !== undefined && st.limit_days !== '' && Number.isFinite(Number(st.limit_days))) daysN = Number(st.limit_days);
-        const hasHeight = (st.limit_days !== null && st.limit_days !== undefined && st.limit_days !== '') || Boolean(st.is_zt);
-        const cm20 = st.is_20cm === true ? 1 : 0;
-        const height = daysN + cm20;
-        const q = BOARD_QUALITY_RANK[String(st.board_type || '').trim()] || 0;
-        let minutes = 1e9;
-        if (st.zt_time) {
-          const parts = String(st.zt_time).split(':');
-          const hh = Number(parts[0]);
-          const mm = Number(parts[1]);
-          if (Number.isFinite(hh) && Number.isFinite(mm)) minutes = hh * 60 + mm;
-        }
-        const yi = amountYi(st);
-        const amt = yi !== null ? yi : -1;
-        let retN = -1e9;
-        if (st.ret_5d !== null && st.ret_5d !== undefined && st.ret_5d !== '' && Number.isFinite(Number(st.ret_5d))) retN = Number(st.ret_5d);
-        return [hasHeight ? 1 : 0, height, q, -minutes, amt, retN];
+      function stockPct(st) {
+        if (!st || typeof st !== 'object') return null;
+        const v = st.pct_chg != null ? st.pct_chg : st.pct;
+        if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) return null;
+        return Number(v);
       }
 
-      function cmpIdentKey(a, b) {
-        for (let i = 0; i < a.length; i++) {
-          if (a[i] > b[i]) return -1;
-          if (a[i] < b[i]) return 1;
-        }
-        return 0;
+      function stockRet5(st) {
+        if (!st || typeof st !== 'object') return null;
+        if (st.ret_5d === null || st.ret_5d === undefined || st.ret_5d === '' || !Number.isFinite(Number(st.ret_5d))) return null;
+        return Number(st.ret_5d);
       }
 
-      function sortStocks(rows) {
-        return asArray(rows).slice().sort(function (x, y) { return cmpIdentKey(identSortKey(x), identSortKey(y)); });
+      function fieldValue(st, field) {
+        if (field === 'amount') return amountYi(st);
+        if (field === 'pct') return stockPct(st);
+        if (field === 'ret_5d') return stockRet5(st);
+        return null;
+      }
+
+      function ordinalRanks(rows, field) {
+        const n = rows.length;
+        const vals = rows.map(function (r) { return fieldValue(r, field); });
+        const order = rows.map(function (_, i) { return i; }).sort(function (a, b) {
+          const av = vals[a], bv = vals[b];
+          const aOk = av !== null, bOk = bv !== null;
+          if (aOk !== bOk) return aOk ? -1 : 1;
+          if (aOk && bOk && av !== bv) return bv - av;
+          return a - b;
+        });
+        const ranks = new Array(n);
+        order.forEach(function (i, r) { ranks[i] = r; });
+        return ranks;
+      }
+
+      function sortStocks(rows, mode) {
+        const arr = asArray(rows).slice();
+        const m = mode || activeStockSort || 'composite';
+        if (m === 'amount' || m === 'pct' || m === 'ret_5d') {
+          return arr.sort(function (x, y) {
+            const xv = fieldValue(x, m), yv = fieldValue(y, m);
+            const xOk = xv !== null, yOk = yv !== null;
+            if (xOk !== yOk) return xOk ? -1 : 1;
+            if (xOk && yOk && xv !== yv) return yv - xv;
+            return 0;
+          });
+        }
+        const rAmt = ordinalRanks(arr, 'amount');
+        const rPct = ordinalRanks(arr, 'pct');
+        const rRet = ordinalRanks(arr, 'ret_5d');
+        return arr.map(function (st, i) { return { st: st, i: i, s: (rAmt[i] + rPct[i] + rRet[i]) / 3, a: rAmt[i], p: rPct[i], r: rRet[i] }; })
+          .sort(function (x, y) {
+            if (x.s !== y.s) return x.s - y.s;
+            if (x.a !== y.a) return x.a - y.a;
+            if (x.p !== y.p) return x.p - y.p;
+            if (x.r !== y.r) return x.r - y.r;
+            return x.i - y.i;
+          })
+          .map(function (x) { return x.st; });
+      }
+
+      function renderSortPills(extraClass) {
+        return '<div class="sort-row filter-row ' + (extraClass || '') + '">' +
+          '<span class="sort-label">排序</span>' +
+          SORT_OPTIONS.map(function (o) {
+            return '<button type="button" class="pill-btn sort-pill ' + (activeStockSort === o.key ? 'active' : '') + '" data-sort-key="' + esc(o.key) + '">' + esc(o.label) + '</button>';
+          }).join('') +
+        '</div>';
       }
 
       function fmtLimitBoard(st) {
@@ -1776,16 +1936,24 @@
         return yi.toFixed(2) + ' 亿';
       }
 
+      function isPioneerLike(st) {
+        if (!st || typeof st !== 'object') return false;
+        return Boolean(st.limit_days || st.is_zt || st.board_type || st.zt_time);
+      }
+
       function renderDim5(st) {
-        const ret = (st && st.ret_5d !== null && st.ret_5d !== undefined && st.ret_5d !== '' && Number.isFinite(Number(st.ret_5d)))
-          ? ('近5日 ' + fmtSignedPct(st.ret_5d))
-          : '近5日 —';
-        return '<div class="dim5-row">' +
+        const pct = stockPct(st);
+        const ret5 = stockRet5(st);
+        const core = '<div class="dim5-row">' +
+          '<span class="dim5-chip num">额 ' + esc(fmtAmountYi(st)) + '</span>' +
+          '<span class="dim5-chip num ' + pctClass(pct) + '">涨幅 ' + esc(pct !== null ? fmtSignedPct(pct) : '—') + '</span>' +
+          '<span class="dim5-chip num ' + pctClass(ret5) + '">近5日 ' + esc(ret5 !== null ? fmtSignedPct(ret5) : '—') + '</span>' +
+        '</div>';
+        if (!isPioneerLike(st)) return core;
+        return core + '<div class="dim5-row">' +
           '<span class="dim5-chip">' + esc(fmtLimitBoard(st)) + '</span>' +
           '<span class="dim5-chip">' + esc(fmtBoardType(st && st.board_type)) + '</span>' +
           '<span class="dim5-chip num">' + esc((st && st.zt_time) ? String(st.zt_time) : '—') + '</span>' +
-          '<span class="dim5-chip num">' + esc(fmtAmountYi(st)) + '</span>' +
-          '<span class="dim5-chip num ' + pctClass(st && st.ret_5d) + '">' + esc(ret) + '</span>' +
         '</div>';
       }
 
@@ -1818,23 +1986,42 @@
         return out;
       }
 
+      function applyDerivedRoles(st) {
+        if (!st || typeof st !== 'object') return st;
+        const tags = asArray(st.role_tags).map(fmtSmartVal).filter(Boolean);
+        const have = function (re) { return tags.some(function (t) { return re.test(String(t)); }); };
+        const dims = st.dims_5 || {};
+        if (dims.purity && !have(/逻辑纯度/)) tags.push('逻辑纯度');
+        if (dims.initiative && !have(/趋势活跃/)) tags.push('趋势活跃');
+        if (dims.temperament && !have(/分歧活口/)) tags.push('分歧活口');
+        if (st.is_20cm === true && !have(/20cm/)) tags.push('20cm弹性');
+        if ((st._is_anchor || dims.capacity) && !have(/中军|大容量/)) tags.push('大容量中军');
+        st.role_tags = tags;
+        return st;
+      }
+
       function stocksForSector(data, name) {
-        const sb = normalizeSandbox((data && data.sandbox) || {});
-        if (sb[name] && sb[name].length) return sortStocks(sb[name]);
-        const secs = (data && data.sectors) || {};
-        const all = asArray(secs.focus).concat(asArray(secs.watch), asArray(secs.previous_focus || secs.previous_focus_sectors));
-        const hit = all.find(function (s) { return getSectorName(s) === name; });
-        if (!hit) return [];
         const byCode = {};
-        function add(st) {
+        function add(st, origin) {
           if (!st || typeof st !== 'object') return;
           const key = st.code || st.stock_code || st.name;
           if (!key) return;
-          byCode[key] = byCode[key] ? mergeStockPreferRich(byCode[key], st) : st;
+          const merged = byCode[key] ? mergeStockPreferRich(byCode[key], st) : Object.assign({}, st);
+          if (origin === 'b_anchors') merged._is_anchor = true;
+          if (origin === 'a_leaders') merged._is_leader = true;
+          if (origin === 'sandbox') merged._is_sandbox = true;
+          if (!merged.list_origin) merged.list_origin = origin;
+          byCode[key] = applyDerivedRoles(merged);
         }
-        asArray(hit.a_leaders).forEach(add);
-        asArray(hit.b_anchors).forEach(add);
-        asArray(hit.survivors).forEach(add);
+        const sb = normalizeSandbox((data && data.sandbox) || {});
+        asArray(sb[name]).forEach(function (s) { add(s, 'sandbox'); });
+        const secs = (data && data.sectors) || {};
+        const all = asArray(secs.focus).concat(asArray(secs.watch), asArray(secs.previous_focus || secs.previous_focus_sectors));
+        all.filter(function (s) { return getSectorName(s) === name; }).forEach(function (hit) {
+          asArray(hit.a_leaders).forEach(function (s) { add(s, 'a_leaders'); });
+          asArray(hit.b_anchors).forEach(function (s) { add(s, 'b_anchors'); });
+          asArray(hit.survivors).forEach(function (s) { add(s, 'survivors'); });
+        });
         return sortStocks(Object.keys(byCode).map(function (k) { return byCode[k]; }));
       }
 
@@ -1873,62 +2060,90 @@
         return String(Math.round(v));
       }
 
-      function renderSvgChart(series, mode, width) {
-        const W = Math.max(240, width || 320);
-        const H = 210;
-        const padL = 48, padR = 8, padT = 12, padB = 32;
-        const iw = Math.max(40, W - padL - padR);
-        const ih = H - padT - padB;
-        const n = series.length;
-        if (!n) return '<div class="empty-state">暂无数据</div>';
-        const vals = series.map(function (p) { return mode === 'ratio' ? p.pnl_ratio : p.pnl; });
-        const numeric = vals.filter(function (v) { return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)); }).map(Number);
-        let rawMax = numeric.length ? Math.max.apply(null, numeric.concat([0])) : 0;
-        let rawMin = numeric.length ? Math.min.apply(null, numeric.concat([0])) : 0;
-        if (rawMax === 0 && rawMin === 0) { rawMax = 1; rawMin = -1; }
-        const nice = niceTicks(rawMin, rawMax, 4);
-        const max = nice.max, min = nice.min, span = max - min || 1;
-        function yOf(v) { return padT + ih * (1 - (v - min) / span); }
-        const zeroY = yOf(0);
-        const slot = iw / n;
-        const barW = Math.max(2, Math.min(22, slot * 0.62));
-        let grid = '';
-        nice.ticks.forEach(function (tv) {
-          const y = yOf(tv);
-          grid += '<line x1="' + padL + '" x2="' + (padL + iw) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#222c3f" stroke-width="1"/>';
-          grid += '<text x="' + (padL - 4) + '" y="' + (y + 3).toFixed(1) + '" text-anchor="end" fill="#8496b0" font-size="10">' + esc(fmtAxisVal(tv, mode)) + '</text>';
-        });
-        grid += '<line x1="' + padL + '" x2="' + (padL + iw) + '" y1="' + zeroY.toFixed(1) + '" y2="' + zeroY.toFixed(1) + '" stroke="#4b6186" stroke-width="1"/>';
-        let bars = '';
-        let labels = '';
-        const labelEvery = n > 14 ? 2 : 1;
-        series.forEach(function (p, i) {
-          const v = vals[i];
-          const cx = padL + slot * (i + 0.5);
-          const lab = p.label || '';
-          if (i % labelEvery === 0 || i === n - 1) {
-            labels += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" fill="#8496b0" font-size="9">' + esc(lab) + '</text>';
-          }
-          if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) {
-            bars += '<text x="' + cx.toFixed(1) + '" y="' + (zeroY - 6).toFixed(1) + '" text-anchor="middle" fill="#8496b0" font-size="10">—</text>';
-            return;
-          }
-          const num = Number(v);
-          const y = yOf(num);
-          const top = Math.min(y, zeroY);
-          const h = Math.max(1, Math.abs(zeroY - y));
-          const color = num > 0 ? '#ef4444' : (num < 0 ? '#10b981' : '#8496b0');
-          const tip = lab + '  ' + (mode === 'ratio' ? fmtSignedPct(num * 100) : fmtWan(num));
-          bars += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + color + '" rx="1"><title>' + esc(tip) + '</title></rect>';
-        });
-        return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="收益图">' + grid + bars + labels + '</svg>';
+      function fmtCalAmt(v) {
+        if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) return '—';
+        const n = Number(v);
+        const sign = n > 0 ? '+' : '';
+        if (Math.abs(n) >= 10000) return sign + (n / 10000).toFixed(2) + '万';
+        if (Math.abs(n) >= 100) return sign + n.toFixed(0);
+        return sign + n.toFixed(2);
       }
 
-      function mountChart(el, series, mode) {
-        if (!el) return;
+      function fmtCalPct(ratio) {
+        if (ratio === null || ratio === undefined || ratio === '' || !Number.isFinite(Number(ratio))) return '—';
+        return fmtSignedPct(Number(ratio) * 100);
+      }
+
+      function buildMonthCells(year, month, series) {
+        const byDate = {};
+        asArray(series).forEach(function (r) { if (r.date) byDate[r.date] = r; });
+        const first = new Date(year, month - 1, 1);
+        const startPad = (first.getDay() + 6) % 7; /* Mon=0 ... Sun=6 */
+        const daysInMonth = new Date(year, month, 0).getDate();
+        const cells = [];
+        for (let i = 0; i < startPad; i++) cells.push({ kind: 'pad' });
+        for (let d = 1; d <= daysInMonth; d++) {
+          const iso = year + '-' + String(month).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+          const rec = byDate[iso];
+          if (rec) cells.push({ kind: 'trade', date: iso, day: d, pnl: rec.pnl, pnl_ratio: rec.pnl_ratio });
+          else cells.push({ kind: 'off', date: iso, day: d, pnl: null, pnl_ratio: null });
+        }
+        while (cells.length % 7) cells.push({ kind: 'pad' });
+        return cells;
+      }
+
+      function toneClass(pnl, ratio) {
+        const v = (ratio !== null && ratio !== undefined && Number.isFinite(Number(ratio))) ? Number(ratio) : pnl;
+        if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) return '';
+        const n = Number(v);
+        if (n > 0) return 'up';
+        if (n < 0) return 'down';
+        return 'flat';
+      }
+
+      function renderDailyCalendar(series, boardDate) {
+        const ym = boardMonthKey(boardDate);
+        const year = Number(ym.slice(0, 4));
+        const month = Number(ym.slice(5, 7));
+        if (!year || !month) return '<div class="empty-state">无法识别看板月份</div>';
+        const monthSeries = asArray(series).filter(function (r) { return String(r.date || '').startsWith(ym); });
+        const cells = buildMonthCells(year, month, monthSeries);
+        const head = '<div class="cal-weekdays">' + ['一','二','三','四','五','六','日'].map(function (w) { return '<span>' + w + '</span>'; }).join('') + '</div>';
+        const grid = '<div class="cal-grid">' + cells.map(function (c) {
+          if (c.kind === 'pad') return '<div class="cal-cell pad"></div>';
+          if (c.kind === 'off') return '<div class="cal-cell off"><div class="cal-day">' + c.day + '</div></div>';
+          const cls = toneClass(c.pnl, c.pnl_ratio);
+          return '<div class="cal-cell ' + cls + '">' +
+            '<div class="cal-day">' + c.day + '</div>' +
+            '<div class="cal-amt num ' + pctClass(c.pnl) + '">' + esc(fmtCalAmt(c.pnl)) + '</div>' +
+            '<div class="cal-pct num ' + (c.pnl_ratio == null ? '' : pctClass(c.pnl_ratio)) + '">' + esc(fmtCalPct(c.pnl_ratio)) + '</div>' +
+          '</div>';
+        }).join('') + '</div>';
+        return '<div class="cal-wrap" data-cal="daily" data-month="' + esc(ym) + '">' + head + grid + '</div>';
+      }
+
+      function renderMonthlyCalendar(series) {
+        const arr = asArray(series);
+        if (!arr.length) return '<div class="empty-state">暂无每月收益记录</div>';
+        const cells = arr.map(function (m) {
+          const cls = toneClass(m.pnl, m.pnl_ratio);
+          const label = m.month ? (String(m.month).slice(0, 4) + '年' + String(Number(String(m.month).slice(5, 7))) + '月') : (m.label || '—');
+          return '<div class="month-cell ' + cls + '">' +
+            '<div class="cal-day">' + esc(label) + '</div>' +
+            '<div class="cal-amt num ' + pctClass(m.pnl) + '">' + esc(fmtCalAmt(m.pnl)) + '</div>' +
+            '<div class="cal-pct num ' + (m.pnl_ratio == null ? '' : pctClass(m.pnl_ratio)) + '">' + esc(fmtCalPct(m.pnl_ratio)) + '</div>' +
+          '</div>';
+        }).join('');
+        return '<div class="month-cal-grid" data-cal="monthly">' + cells + '</div>';
+      }
+
+      function mountAccountCharts(tab, acc) {
+        teardownCharts();
+        const host = document.getElementById(tab === 'daily' ? 'calDailyHost' : 'calMonthlyHost');
+        if (!host) return;
         function draw() {
-          const w = Math.max(el.clientWidth || 0, 240);
-          el.innerHTML = renderSvgChart(series, mode, w);
+          if (tab === 'daily') host.innerHTML = renderDailyCalendar(buildDailySeries(acc));
+          else host.innerHTML = renderMonthlyCalendar(buildMonthlySeries(acc));
         }
         draw();
         if (typeof ResizeObserver !== 'undefined') {
@@ -1936,21 +2151,8 @@
             if (chartTimer) clearTimeout(chartTimer);
             chartTimer = setTimeout(draw, 90);
           });
-          ro.observe(el);
+          ro.observe(host);
           chartObservers.push(ro);
-        }
-      }
-
-      function mountAccountCharts(tab, acc) {
-        teardownCharts();
-        if (tab === 'daily') {
-          const series = buildDailySeries(acc);
-          mountChart(document.getElementById('chartDailyAmt'), series, 'amount');
-          mountChart(document.getElementById('chartDailyRatio'), series, 'ratio');
-        } else {
-          const series = buildMonthlySeries(acc);
-          mountChart(document.getElementById('chartMonthlyAmt'), series, 'amount');
-          mountChart(document.getElementById('chartMonthlyRatio'), series, 'ratio');
         }
       }
 
@@ -2012,24 +2214,20 @@
             if (!series.length) {
               content = '<div class="empty-state">暂无本月逐日实盘记录（导入流水或发账户截图后自动亮起）</div>';
             } else {
-              content = '<div class="chart-grid">' +
-                '<div class="chart-box"><div class="chart-title">本月逐日 · 盈利金额</div><div class="chart-host" id="chartDailyAmt"></div></div>' +
-                '<div class="chart-box"><div class="chart-title">本月逐日 · 盈亏比</div><div class="chart-host" id="chartDailyRatio"></div></div>' +
-              '</div><p class="chart-note">' + esc(note) + '</p>';
+              content = '<div class="chart-box"><div class="chart-title">本月逐日收益</div><div id="calDailyHost"></div></div>' +
+                '<p class="chart-note">' + esc(note) + '</p>';
             }
           } else {
             const series = buildMonthlySeries(acc);
             if (!series.length) {
               content = '<div class="empty-state">暂无每月收益记录（导入历史月度流水后自动亮起）</div>';
             } else {
-              content = '<div class="chart-grid">' +
-                '<div class="chart-box"><div class="chart-title">每月收益 · 盈利金额</div><div class="chart-host" id="chartMonthlyAmt"></div></div>' +
-                '<div class="chart-box"><div class="chart-title">每月收益 · 盈亏比</div><div class="chart-host" id="chartMonthlyRatio"></div></div>' +
-              '</div><p class="chart-note">' + esc(note) + '</p>';
+              content = '<div class="chart-box"><div class="chart-title">每月收益</div><div id="calMonthlyHost"></div></div>' +
+                '<p class="chart-note">' + esc(note) + '</p>';
             }
           }
           return '<div class="drawer-tabs">' +
-            '<button type="button" class="pill-btn ' + (tab === 'daily' ? 'active' : '') + '" data-acc-tab="daily">本月逐日</button>' +
+            '<button type="button" class="pill-btn ' + (tab === 'daily' ? 'active' : '') + '" data-acc-tab="daily">本月逐日收益</button>' +
             '<button type="button" class="pill-btn ' + (tab === 'monthly' ? 'active' : '') + '" data-acc-tab="monthly">每月收益</button>' +
             '</div>' + content;
         }
@@ -2049,7 +2247,7 @@
         };
       }
 
-      /* === 2. 大势下钻抽屉 === */      /* === 2. 大势下钻抽屉 === */
+      /* === 2. 大势下钻抽屉 === */
       function openMacroDrawer() {
         const m = (currentData && currentData.macro) || {};
         const raw = m.indicators_raw || {};
@@ -2378,7 +2576,8 @@
             '</div>' +
             (hist ? '<div class="mini-evo">' + hist + '</div>' : '') +
             '<div class="sector-note">' + esc(getSectorSummary(s)) + '</div>' +
-            renderPioneerList(s.a_leaders, 8) +
+            '<div data-pio-kind="focus" data-pio-idx="' + idx + '" data-pio-role="leaders">' + renderPioneerList(s.a_leaders, 8) + '</div>' +
+            (asArray(s.b_anchors).length ? '<div class="sub-mini">中军</div><div data-pio-kind="focus" data-pio-idx="' + idx + '" data-pio-role="anchors">' + renderPioneerList(s.b_anchors, 8) + '</div>' : '') +
           '</div>';
         }).join('') : '<div class="empty-state">当日无重点跟踪板块</div>';
 
@@ -2392,7 +2591,8 @@
               '</div>' +
               '<div class="sector-head-tags">' + renderIntelBadge(s) + '<span class="tag ' + stageTagClass(stage) + '">' + esc(stage) + '</span></div>' +
             '</div>' +
-            renderPioneerList(s.a_leaders, 8) +
+            '<div data-pio-kind="watch" data-pio-idx="' + idx + '" data-pio-role="leaders">' + renderPioneerList(s.a_leaders, 8) + '</div>' +
+            (asArray(s.b_anchors).length ? '<div class="sub-mini">中军</div><div data-pio-kind="watch" data-pio-idx="' + idx + '" data-pio-role="anchors">' + renderPioneerList(s.b_anchors, 8) + '</div>' : '') +
           '</div>';
         }).join('') : '<div class="text-muted" style="font-size:12px;">暂无备选观察板块</div>';
 
@@ -2457,6 +2657,7 @@
 
         return '<section class="section" id="sec-sectors">' +
           '<div class="section-head"><h2 class="section-title"><span class="step-badge">③ 线</span>板块节奏与前期重点追踪</h2><span class="text-muted" style="font-size:12px;">点击板块展开切片与信息溯源</span></div>' +
+          renderSortPills('sec-sort') +
           '<div class="sub-label"><span>🔥 当日重点主线（' + focus.length + ' 条）</span></div>' +
           '<div class="sector-grid">' + focusCards + '</div>' +
           '<div class="sub-label"><span>👀 当日备选观察（' + watch.length + ' 条）</span></div>' +
@@ -2489,15 +2690,16 @@
           '<div class="section-head"><h2 class="section-title"><span class="step-badge">④ 点</span>6 路多维辨识度沙盘</h2><span class="text-muted" style="font-size:12px;">全部板块可点选切换，支持换行 · 点击卡片或角色标签筛选</span></div>' +
           '<div class="filter-row" id="sbSecRow">' + secBtns + '</div>' +
           '<div class="filter-row" id="sbRoleRow">' + roleBtns + '</div>' +
+          renderSortPills('sb-sort') +
           '<div class="stock-grid" id="sbGrid">' + renderSandboxCards(sbMap) + '</div>' +
         '</section>';
       }
 
       function roleKeyForTag(tag) {
         const s = String(fmtSmartVal(tag) || '');
-        if (/20cm|20\s*cm/.test(s)) return '20cm';
-        if (/中军/.test(s)) return '中军';
-        if (/情绪高标|风向标|禁买/.test(s)) return '高标风向';
+        if (/20cm|20\s*cm/.test(s)) return '20cm弹性';
+        if (/中军|大容量中军/.test(s)) return '大容量中军';
+        if (/情绪高标|风向标|禁买/.test(s)) return '高标与风向标';
         if (s.indexOf('逻辑纯度') !== -1) return '逻辑纯度';
         if (s.indexOf('趋势活跃') !== -1) return '趋势活跃';
         if (s.indexOf('分歧活口') !== -1) return '分歧活口';
@@ -2505,18 +2707,25 @@
       }
 
       function tagMatchesRole(tag, filterKey) {
-        if (!filterKey || filterKey === '__ALL__') return true;
+        if (!filterKey || filterKey === '__ALL__' || filterKey === '全部角色') return true;
         const s = String(fmtSmartVal(tag) || '');
         if (roleKeyForTag(tag) === filterKey) return true;
-        if (filterKey === '20cm') return /20cm|20\s*cm/.test(s);
-        if (filterKey === '中军') return /中军/.test(s);
-        if (filterKey === '高标风向') return /情绪高标|风向标|禁买/.test(s);
-        return s === filterKey || s.indexOf(filterKey) !== -1 || filterKey.indexOf(s) !== -1;
+        if (filterKey === '20cm弹性' || filterKey === '20cm') return /20cm|20\s*cm/.test(s);
+        if (filterKey === '大容量中军' || filterKey === '中军') return /中军|大容量/.test(s);
+        if (filterKey === '高标与风向标' || filterKey === '高标风向') return /情绪高标|风向标|禁买/.test(s);
+        if (filterKey === '逻辑纯度') return s.indexOf('逻辑纯度') !== -1;
+        if (filterKey === '趋势活跃') return s.indexOf('趋势活跃') !== -1;
+        if (filterKey === '分歧活口') return s.indexOf('分歧活口') !== -1;
+        return false;
       }
 
       function matchesRole(stock, filterKey) {
-        if (filterKey === '__ALL__') return true;
-        return asArray(stock.role_tags).some(function (t) { return tagMatchesRole(t, filterKey); });
+        if (!filterKey || filterKey === '__ALL__' || filterKey === '全部角色') return true;
+        const st = applyDerivedRoles(Object.assign({}, stock || {}));
+        if (asArray(st.role_tags).some(function (t) { return tagMatchesRole(t, filterKey); })) return true;
+        if ((filterKey === '20cm弹性' || filterKey === '20cm') && st.is_20cm === true) return true;
+        if ((filterKey === '大容量中军' || filterKey === '中军') && (st._is_anchor || (st.dims_5 && st.dims_5.capacity))) return true;
+        return false;
       }
 
       function renderPioneerList(list, limit) {
@@ -2712,7 +2921,31 @@
         function refreshSandbox() {
           const grid = document.getElementById('sbGrid');
           if (!grid) return;
-          grid.innerHTML = renderSandboxCards(sbMap);
+          grid.innerHTML = renderSandboxCards(buildSectorStockMap(data));
+        }
+        function refreshPioneerBoxes() {
+          const secs = data.sectors || {};
+          document.querySelectorAll('[data-pio-kind]').forEach(function (box) {
+            const kind = box.getAttribute('data-pio-kind');
+            const idx = Number(box.getAttribute('data-pio-idx'));
+            const role = box.getAttribute('data-pio-role') || 'leaders';
+            const arr = kind === 'focus' ? asArray(secs.focus) : (kind === 'watch' ? asArray(secs.watch) : asArray(secs.previous_focus || secs.previous_focus_sectors));
+            const sec = arr[idx];
+            if (!sec) return;
+            const list = role === 'anchors' ? sec.b_anchors : sec.a_leaders;
+            box.innerHTML = renderPioneerList(list, 8);
+          });
+        }
+        function syncSortPills() {
+          document.querySelectorAll('[data-sort-key]').forEach(function (b) {
+            b.classList.toggle('active', b.getAttribute('data-sort-key') === activeStockSort);
+          });
+        }
+        function applyStockSort(key) {
+          activeStockSort = key || 'composite';
+          syncSortPills();
+          refreshPioneerBoxes();
+          refreshSandbox();
         }
         function applyRoleFilter(key) {
           activeRoleFilter = key || '__ALL__';
@@ -2735,7 +2968,8 @@
             if (!card || !grid.contains(card)) return;
             const sec = card.getAttribute('data-st-sec');
             const idx = Number(card.getAttribute('data-st-idx'));
-            if (sbMap[sec] && sbMap[sec][idx]) openStockDrawer(sbMap[sec][idx], sec);
+            const liveMap = buildSectorStockMap(data);
+            if (liveMap[sec] && liveMap[sec][idx]) openStockDrawer(liveMap[sec][idx], sec);
           });
         }
         bindStockClicks();
@@ -2757,6 +2991,14 @@
             applyRoleFilter(btn.getAttribute('data-sb-role') || '__ALL__');
           });
         }
+
+        document.querySelectorAll('.sort-row').forEach(function (row) {
+          row.addEventListener('click', function (e) {
+            const btn = e.target.closest('[data-sort-key]');
+            if (!btn) return;
+            applyStockSort(btn.getAttribute('data-sort-key') || 'composite');
+          });
+        });
 
         const playbooks = asArray((data.opportunities || {}).playbooks);
         document.querySelectorAll('[data-pb-idx]').forEach(el => {
