@@ -294,6 +294,7 @@
     .tag-warn { background-color: var(--warn-soft); border-color: var(--warn-border); color: #fcd34d; }
     .tag-info { background-color: var(--info-soft); border-color: var(--info-border); color: #7dd3fc; }
     .tag-purple { background-color: var(--purple-soft); border-color: var(--purple-border); color: #ddd6fe; }
+    .tag-core { background-color: rgba(234, 179, 8, 0.28); border-color: #eab308; color: #fef08a; font-weight: 800; }
     .tag-danger { background-color: rgba(220, 38, 38, 0.25); border-color: #ef4444; color: #fecaca; font-weight: 700; }
 
     .text-up { color: #f87171; }
@@ -1667,7 +1668,7 @@
         if (/B5|退潮|⛔|破位|危险|红灯/.test(s)) return 'tag-danger';
         if (/B4|高位高潮/.test(s)) return 'tag-up';
         if (/B3|良性分歧|⭐|待回流/.test(s)) return 'tag-down';
-        if (/B1|首日高潮|B2|发酵|主升|启动|🟡|打断/.test(s)) return 'tag-warn';
+        if (/B1|首日高潮|B2|加强|发酵|主升|启动|🟡|打断|轮动反抽/.test(s)) return 'tag-warn';
         if (/高潮/.test(s)) return 'tag-up';
         return 'tag-info';
       }
@@ -2287,6 +2288,13 @@
       }
 
       /* === 3. 板块下钻抽屉 === */
+      function frontLabelClass(s) {
+        s = String(s || '');
+        if (/^核心前排/.test(s)) return /待验证/.test(s) ? 'tag-warn' : 'tag-core';
+        if (/放弃连板|只看不买|风向标|禁买|剔除/.test(s)) return 'tag-danger';
+        return 'tag-info';
+      }
+
       function renderMiniStockList(list, title) {
         const arr = sortStocks(asArray(list));
         if (!arr.length) return '';
@@ -2305,6 +2313,7 @@
               (pct != null ? '<strong class="num ' + pctClass(pct) + '">' + fmtSignedPct(pct) + '</strong>' : '') +
             '</div>' +
             '<div style="flex:1 0 100%;margin-top:4px;">' + renderDim5(item) + '</div>' +
+            (item.front_label ? '<div style="flex:1 0 100%;margin-top:4px;"><span class="tag ' + frontLabelClass(item.front_label) + '">' + esc(item.front_label) + '</span>' + (item.front_note ? '<span style="font-size:11px;color:#a8b8cf;margin-left:6px;line-height:1.5;">' + esc(item.front_note) + '</span>' : '') + '</div>' : '') +
           '</div>';
         }).join('');
         return '<div class="d-block"><div class="d-block-title">' + esc(title) + '</div><div class="mini-stock-list">' + rows + '</div></div>';
@@ -2365,18 +2374,20 @@
       /* === 4. 个股沙盘下钻抽屉 === */
       function openStockDrawer(st, sectorName) {
         const pct = getStockPct(st);
-        const tags = asArray(st.role_tags).map(t => {
+        const tagSrc = asArray(st.role_tags).slice();
+        if (st.front_label && !tagSrc.some(function (t) { return String(fmtSmartVal(t)) === String(st.front_label); })) tagSrc.unshift(st.front_label);
+        const tags = tagSrc.map(t => {
           const s = fmtSmartVal(t);
-          const cls = /禁买|风向标/.test(s) ? 'tag-danger' : (/老油条/.test(s) ? 'tag-warn' : 'tag-info');
+          const cls = /^核心前排/.test(s) ? (/待验证/.test(s) ? 'tag-warn' : 'tag-core') : (/禁买|风向标/.test(s) ? 'tag-danger' : (/老油条/.test(s) ? 'tag-warn' : 'tag-info'));
           return '<span class="tag ' + cls + '">' + esc(s) + '</span>';
         }).join('');
 
-        let rHtml = '<span class="tag tag-down">R1–R4 排雷通过</span>';
+        let rHtml = st.r1_r4_flags ? '<span class="tag tag-down">R1–R4 排雷通过</span>' : '<span class="tag tag-warn">排雷数据未覆盖（待核验）</span>';
         if (st.r1_r4_flags) {
           if (Array.isArray(st.r1_r4_flags) && st.r1_r4_flags.length) {
             rHtml = st.r1_r4_flags.map(f => '<span class="tag tag-danger">' + esc(fmtSmartVal(f)) + '</span>').join(' ');
           } else if (typeof st.r1_r4_flags === 'object' && !Array.isArray(st.r1_r4_flags)) {
-            const hit = Object.entries(st.r1_r4_flags).filter(([, v]) => Boolean(v)).map(([k, v]) => k + (typeof v === 'string' ? ':' + v : ''));
+            const hit = Object.entries(st.r1_r4_flags).filter(([k, v]) => /^r[1-5]$/.test(k) && Boolean(v)).map(([k, v]) => k + (typeof v === 'string' ? ':' + v : ''));
             if (hit.length) rHtml = hit.map(f => '<span class="tag tag-danger">' + esc(f) + '</span>').join(' ');
           } else if (typeof st.r1_r4_flags === 'string' && st.r1_r4_flags.trim()) {
             rHtml = '<span class="tag tag-danger">' + esc(st.r1_r4_flags) + '</span>';
@@ -2390,14 +2401,15 @@
         const html =
           '<div class="d-block"><div class="d-block-title">角色定位与 1 句盘面特征</div>' +
           '<div class="tags-wrap" style="margin-bottom:8px;">' + renderIntelBadge(st) + (tags || '<span class="tag">常规观察</span>') + '</div>' +
-          '<div style="font-size:13px;color:#f1f5f9;">' + esc(fmtSmartVal(st.one_line_feature)) + '</div></div>' +
+          '<div style="font-size:13px;color:#f1f5f9;">' + esc(fmtSmartVal(st.one_line_feature)) + '</div>' +
+          (st.front_note ? '<div style="margin-top:8px;font-size:12px;color:#fde68a;line-height:1.55;"><strong>核心前排判定：</strong>' + esc(st.front_note) + '</div>' : '') + '</div>' +
           intelHtml +
           '<div class="d-block"><div class="d-block-title">连板辨识（几板 / 板质 / 上板时间 / 成交额 / 近5日涨幅）</div>' + renderDim5(st) + '</div>' +
           '<div class="d-block"><div class="d-block-title">开盘啦逻辑与核心锚点</div><div class="kv-grid">' +
           '<div class="kv-item"><div class="kv-k">所属板块 / 细分分支</div><div class="kv-v">' + esc(sectorName) + (st.kpl_branch ? ' · ' + esc(fmtSmartVal(st.kpl_branch)) : '') + '</div></div>' +
           '<div class="kv-item"><div class="kv-k">当日涨跌幅</div><div class="kv-v num ' + pctClass(pct) + '">' + fmtSignedPct(pct) + '</div></div>' +
           '<div class="kv-item"><div class="kv-k">参考支撑位</div><div class="kv-v num">' + esc(supText) + '</div></div>' +
-          '<div class="kv-item"><div class="kv-k">近 7 日星球点名次数</div><div class="kv-v num">' + esc(st.zsxq_hits_7d ?? '0') + ' 帖</div></div>' +
+          '<div class="kv-item"><div class="kv-k">近 7 日星球点名次数</div><div class="kv-v num">' + esc((st.zsxq_hits_7d && typeof st.zsxq_hits_7d === 'object') ? (st.zsxq_hits_7d.count ?? 0) : (st.zsxq_hits_7d ?? '0')) + ' 帖</div></div>' +
           '</div>' +
           (st.kpl_reason ? '<div style="margin-top:10px;font-size:12px;color:#cbd5e1;line-height:1.55;"><strong>开盘啦理由：</strong>' + esc(fmtSmartVal(st.kpl_reason)) + '</div>' : '') +
           (st.zsxq_excerpt ? '<div style="margin-top:8px;font-size:12px;color:#a8b8cf;line-height:1.55;"><strong>星球摘要：</strong>' + esc(fmtSmartVal(st.zsxq_excerpt)) + '</div>' : '') +
@@ -2548,7 +2560,7 @@
           '<div class="macro-top">' +
             '<div class="kpi-box"><div class="kpi-label">今日静态定性</div><div class="kpi-val">' + esc(m.level || '—') + '</div><div class="kpi-sub">' + esc(m.subtype || '') + '</div></div>' +
             '<div class="kpi-box"><div class="kpi-label">明日推演场景</div><div class="kpi-val text-warn">' + esc(m.scenario || '—') + '</div><div class="kpi-sub">次日盘前叠加外力校准</div></div>' +
-            '<div class="kpi-box"><div class="kpi-label">明日总仓位上限</div><div class="kpi-val num text-info">' + esc(m.pos_cap || '—') + '</div><div class="kpi-sub">严禁越线开仓</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">明日总仓位上限</div><div class="kpi-val num text-info">' + esc(m.pos_cap || '—') + '</div><div class="kpi-sub">' + esc(m.pos_cap_note || '严禁越线开仓') + '</div></div>' +
             '<div class="kpi-box"><div class="kpi-label">融资杠杆开关</div><div class="kpi-val ' + marginCls + '">' + esc(marginText) + '</div><div class="kpi-sub">遵守禁融纪律</div></div>' +
           '</div>' +
           (m.cycle_comment ? '<div class="macro-comment">' + esc(m.cycle_comment) + '</div>' : '') +
@@ -2781,11 +2793,12 @@
           const st = item.st;
           const pct = getStockPct(st);
           const tags = asArray(st.role_tags).map(fmtSmartVal);
+          if (st.front_label && tags.indexOf(String(st.front_label)) === -1) tags.unshift(String(st.front_label));
           const isForbidden = tags.some(t => /风向标|禁买/.test(t));
           const dims = st.dims_5 || {};
 
           const tagHtml = renderIntelBadge(st) + tags.map(t => {
-            const cls = /风向标|禁买/.test(t) ? 'tag-danger' : (/老油条/.test(t) ? 'tag-warn' : (/20cm|新放量/.test(t) ? 'tag-purple' : 'tag-info'));
+            const cls = /^核心前排/.test(t) ? (/待验证/.test(t) ? 'tag-warn' : 'tag-core') : (/风向标|禁买/.test(t) ? 'tag-danger' : (/老油条/.test(t) ? 'tag-warn' : (/20cm|新放量/.test(t) ? 'tag-purple' : 'tag-info')));
             const roleKey = roleKeyForTag(t);
             const on = activeRoleFilter !== '__ALL__' && tagMatchesRole(t, activeRoleFilter);
             return '<span class="tag tag-clickable ' + cls + (on ? ' is-active' : '') + '" data-role-key="' + esc(roleKey) + '">' + esc(t) + '</span>';
@@ -2806,6 +2819,7 @@
             '<div class="tags-wrap">' + tagHtml + '</div>' +
             '<div class="dims-row">' + dimHtml + '</div>' +
             '<div class="stock-feat">' + esc(fmtSmartVal(st.one_line_feature || st.kpl_reason || '点击查看开盘啦逻辑与排雷明细 ›')) + '</div>' +
+            (st.front_note ? '<div class="stock-feat" style="color:#fde68a;margin-top:4px;">' + esc(st.front_note) + '</div>' : '') +
           '</div>';
         }).join('');
       }
