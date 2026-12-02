@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#0b0e14" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>A股市场复盘与节奏观察（2026-12-01 收盘至 12-02 早盘）</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html {
+      font-size: 14px;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      overflow-y: scroll;
+      scrollbar-gutter: stable;
+      background-color: #0b0e14;
+      color: #e5e7eb;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #0b0e14;
+      color: #e5e7eb;
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+    .num {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+    :root {
+      --bg-page: #0b0e14;
+      --bg-card: #121722;
+      --bg-card-2: #171e2c;
+      --bg-hover: #1d2638;
+      --border: #222c3f;
+      --border-strong: #32415c;
+      --text-main: #f1f5f9;
+      --text-sub: #a8b8cf;
+      --text-muted: #8496b0;
+      --up: #ef4444;
+      --up-soft: rgba(239, 68, 68, 0.14);
+      --up-border: rgba(239, 68, 68, 0.38);
+      --down: #10b981;
+      --down-soft: rgba(16, 185, 129, 0.14);
+      --down-border: rgba(16, 185, 129, 0.38);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.15);
+      --warn-border: rgba(245, 158, 11, 0.40);
+      --info: #38bdf8;
+      --info-soft: rgba(56, 189, 248, 0.14);
+      --info-border: rgba(56, 189, 248, 0.38);
+      --purple: #a78bfa;
+      --theme-bar: #f59e0b;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background-color: rgba(11, 14, 20, 0.96);
+      border-bottom: 1px solid var(--border);
+      border-top: 3px solid var(--theme-bar);
+    }
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: var(--theme-bar);
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: var(--text-main);
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-top: 2px;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.4;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      background-color: var(--bg-card-2);
+      color: var(--text-sub);
+    }
+    .tag-warn {
+      background-color: var(--warn-soft);
+      border-color: var(--warn-border);
+      color: #fcd34d;
+    }
+    .tag-info {
+      background-color: var(--info-soft);
+      border-color: var(--info-border);
+      color: #7dd3fc;
+    }
+    .tag-up {
+      background-color: var(--up-soft);
+      border-color: var(--up-border);
+      color: #fca5a5;
+    }
+    .tag-down {
+      background-color: var(--down-soft);
+      border-color: var(--down-border);
+      color: #6ee7b7;
+    }
+    .tag-purple {
+      background-color: rgba(167, 139, 250, 0.15);
+      border-color: rgba(167, 139, 250, 0.42);
+      color: #ddd6fe;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 16px 16px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .section {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      scroll-margin-top: 96px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin: 0;
+    }
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      background-color: var(--bg-card-2);
+      border: 1px solid var(--border-strong);
+      color: var(--info);
+      flex-shrink: 0;
+    }
+    .text-up { color: #f87171; }
+    .text-down { color: #34d399; }
+    .text-warn { color: #fbbf24; }
+    .text-info { color: #38bdf8; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .kpi-box {
+      background-color: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      min-width: 0;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+    }
+    .kpi-val {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+      word-break: break-word;
+    }
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      word-break: break-word;
+    }
+    .macro-comment {
+      background-color: var(--bg-card-2);
+      border-left: 3px solid var(--theme-bar);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 13px;
+      color: var(--text-main);
+      margin: 12px 0;
+      word-break: break-word;
+    }
+    .evo-strip {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .evo-node {
+      flex: 1 0 112px;
+      background-color: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      min-height: 62px;
+      min-width: 112px;
+    }
+    .evo-node.is-today {
+      border-color: var(--info-border);
+      background-color: rgba(56, 189, 248, 0.09);
+    }
+    .evo-date {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-bottom: 3px;
+    }
+    .evo-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .evo-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .pill-btn {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-card-2);
+      color: var(--text-sub);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .pill-btn.is-on {
+      background-color: var(--info-soft);
+      border-color: var(--info-border);
+      color: #7dd3fc;
+    }
+    .sector-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .sector-card {
+      background-color: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      min-width: 0;
+    }
+    .sector-card.is-hide { display: none; }
+    .sector-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .sector-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+      word-break: break-word;
+    }
+    .leaders {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0 6px;
+    }
+    .leader-chip {
+      font-size: 11px;
+      line-height: 1.35;
+      color: var(--text-sub);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 3px 7px;
+      white-space: nowrap;
+    }
+    .leader-chip .pct { font-weight: 700; margin-left: 4px; }
+    .card-note {
+      font-size: 12.5px;
+      color: var(--text-sub);
+      line-height: 1.6;
+      word-break: break-word;
+    }
+    .idea-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .idea-list li {
+      background-color: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      min-width: 0;
+    }
+    .idea-k {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 4px;
+    }
+    .idea-v {
+      font-size: 13px;
+      color: var(--text-sub);
+      line-height: 1.65;
+    }
+    .rule-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .rule-box {
+      background-color: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      min-width: 0;
+    }
+    .rule-box h3 {
+      margin: 0 0 6px;
+      font-size: 13px;
+      color: var(--text-main);
+    }
+    .rule-box p {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--text-sub);
+      line-height: 1.65;
+    }
+    .footer {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 8px 8px 16px;
+      line-height: 1.7;
+    }
+    @media (max-width: 860px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sector-grid { grid-template-columns: minmax(0, 1fr); }
+      .rule-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 560px) {
+      .container { padding: 12px 10px 48px; }
+      .section { padding: 12px; }
+      .brand-title { font-size: 14px; white-space: normal; }
+      .filter-row {
+        flex-wrap: wrap;
+        overflow: visible;
+        padding-bottom: 4px;
+      }
+      .kpi-val { font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <div class="brand-title">A股市场复盘与节奏观察</div>
+          <div class="brand-sub">2026-12-01 收盘至 12-02 早盘 · 仅观察盘面结构，不涉及任何账户信息</div>
+        </div>
+      </div>
+      <span class="tag tag-warn">高潮后首日调整 · 早盘修复观察</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="section" id="sec-market">
+      <div class="section-head">
+        <h1 class="section-title"><span class="step-badge">一</span>市场核心数据（12-01 收盘）</h1>
+        <span class="tag tag-info">数据截至 12-01 收盘</span>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-label">中证1000</div>
+          <div class="kpi-val num text-down">-1.11%</div>
+          <div class="kpi-sub">MA5 乖离 <span class="num text-up">+4.95%</span>，指数仍在均线之上</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">创业板指</div>
+          <div class="kpi-val num text-down">-2.88%</div>
+          <div class="kpi-sub">成长风格明显弱于中证1000</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">科创50</div>
+          <div class="kpi-val num text-down">-3.54%</div>
+          <div class="kpi-sub">科创链调整更深，权重高位分化</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">全市场成交</div>
+          <div class="kpi-val num">1.90 万亿</div>
+          <div class="kpi-sub">较 5 日均 <span class="num text-up">+9.4%</span>，成交 ≥10 亿 397 家</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">红绿结构</div>
+          <div class="kpi-val num">红 1498 / 绿 3583</div>
+          <div class="kpi-sub">平盘 140，红绿比 <span class="num">0.42</span></div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">涨停 / 跌停</div>
+          <div class="kpi-val num"><span class="text-up">65</span> / <span class="text-down">16</span></div>
+          <div class="kpi-sub">最高 5 连板，120 日新高 23 家</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">炸板率</div>
+          <div class="kpi-val num text-warn">36.9%</div>
+          <div class="kpi-sub">较高潮日明显抬升，亏钱效应升温</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">昨涨停溢价</div>
+          <div class="kpi-val num text-warn">0.35%</div>
+          <div class="kpi-sub">溢价偏弱，不支持按黄金低吸处理</div>
+        </div>
+      </div>
+      <div class="macro-comment">
+        连续两日高潮长阳后的首日分化收阴。指数还在均线之上，但涨停溢价不足、炸板抬升，先按高潮后的混沌震荡对待，不按黄金低吸做。
+      </div>
+      <div class="evo-strip" aria-label="近五日中证1000与情绪">
+        <div class="evo-node">
+          <div class="evo-date num">11-25</div>
+          <div class="evo-val num text-down">-4.44%</div>
+          <div class="evo-sub">成交 1.88 万亿 · 涨停 51</div>
+        </div>
+        <div class="evo-node">
+          <div class="evo-date num">11-26</div>
+          <div class="evo-val num text-down">-0.18%</div>
+          <div class="evo-sub">成交 1.70 万亿 · 涨停 65</div>
+        </div>
+        <div class="evo-node">
+          <div class="evo-date num">11-27（周五）</div>
+          <div class="evo-val num text-up">+8.15%</div>
+          <div class="evo-sub">成交 2.00 万亿 · 涨停 417 · 反弹启动</div>
+        </div>
+        <div class="evo-node">
+          <div class="evo-date num">11-30</div>
+          <div class="evo-val num text-up">+4.72%</div>
+          <div class="evo-sub">成交 2.32 万亿 · 涨停 226 · 高潮延续</div>
+        </div>
+        <div class="evo-node is-today">
+          <div class="evo-date num">12-01</div>
+          <div class="evo-val num text-down">-1.11%</div>
+          <div class="evo-sub">成交 1.90 万亿 · 涨停 65 · 首日调整</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="sec-sectors">
+      <div class="section-head">
+        <h2 class="section-title"><span class="step-badge">二</span>板块强弱与结构分化</h2>
+        <span class="tag">点击下方标签筛选</span>
+      </div>
+      <div class="filter-row" id="filterRow">
+        <button type="button" class="pill-btn is-on" data-filter="all">全部</button>
+        <button type="button" class="pill-btn" data-filter="rare">稀土永磁 / 涨价</button>
+        <button type="button" class="pill-btn" data-filter="foil">复合集流体 / 固态电池</button>
+        <button type="button" class="pill-btn" data-filter="property">地产链</button>
+        <button type="button" class="pill-btn" data-filter="harmony">华为鸿蒙 / 自主可控</button>
+        <button type="button" class="pill-btn" data-filter="compute">国产算力权重</button>
+        <button type="button" class="pill-btn" data-filter="robot">人形机器人</button>
+      </div>
+      <div class="sector-grid">
+        <article class="sector-card" data-group="rare">
+          <div class="sector-card-head">
+            <div class="sector-name">稀土永磁 / 涨价</div>
+            <span class="tag tag-up">首日高潮 · 不追高</span>
+          </div>
+          <div class="kpi-sub">12-01：涨停 10 家 · 板块均涨约 8.6% · 上午 +2.1%，尾盘加速至 +12.0% · 在池首日</div>
+          <div class="leaders">
+            <span class="leader-chip">北方稀土 <span class="pct text-up">+10.01%</span></span>
+            <span class="leader-chip">中国稀土 <span class="pct text-up">+9.99%</span></span>
+            <span class="leader-chip">中科磁业 <span class="pct text-up">+20.00%</span></span>
+            <span class="leader-chip">盛和资源 <span class="pct text-up">+10.00%</span></span>
+            <span class="leader-chip">中稀有色 <span class="pct text-up">+10.00%</span></span>
+            <span class="leader-chip">宁波韵升 <span class="pct text-up">+10.00%</span></span>
+          </div>
+          <p class="card-note">涨价概念前排与稀土高度重叠，并入同一观察。属于高潮首日、尾盘加速的情绪高点，次日不宜追高接力。</p>
+        </article>
+        <article class="sector-card" data-group="foil">
+          <div class="sector-card-head">
+            <div class="sector-name">复合集流体 / 固态电池</div>
+            <span class="tag tag-info">轮动观察</span>
+          </div>
+          <div class="kpi-sub">12-01：双星新材、宝明科技涨停，星源材质走强；上午 +8.6%，尾盘 +10.2%</div>
+          <div class="leaders">
+            <span class="leader-chip">双星新材 <span class="pct text-up">涨停</span></span>
+            <span class="leader-chip">宝明科技 <span class="pct text-up">涨停</span></span>
+            <span class="leader-chip">星源材质 <span class="pct text-up">+11.17%</span></span>
+          </div>
+          <p class="card-note">作为顺势轮动方向观察即可。前排多数已远离五日均线，不适合把高潮首日的加速当成次日低吸理由。</p>
+        </article>
+        <article class="sector-card" data-group="property">
+          <div class="sector-card-head">
+            <div class="sector-name">地产链</div>
+            <span class="tag tag-purple">低位反抽</span>
+          </div>
+          <div class="kpi-sub">12-01：涨停 5 家 · 全天走势平稳，属低位启动反抽</div>
+          <div class="leaders">
+            <span class="leader-chip">万科Ａ <span class="pct text-up">+10.14%</span></span>
+            <span class="leader-chip">华远控股 <span class="pct text-up">+10.06%</span></span>
+            <span class="leader-chip">新大正 <span class="pct text-up">+9.95%</span></span>
+          </div>
+          <p class="card-note">低位反抽有利于丰富短线题材供给，但仍是首日启动，前排偏离偏大，继续观察持续性，不在高潮里加码追涨。</p>
+        </article>
+        <article class="sector-card" data-group="harmony">
+          <div class="sector-card-head">
+            <div class="sector-name">华为鸿蒙 / 自主可控</div>
+            <span class="tag tag-info">高标活口</span>
+          </div>
+          <div class="kpi-sub">12-01：题材跟涨，高标仍有连板活口，属于情绪补充而非全市场主线</div>
+          <div class="leaders">
+            <span class="leader-chip">拓维信息 <span class="pct text-up">晋级 4 板</span></span>
+            <span class="leader-chip">常山北明 <span class="pct text-up">晋级 4 板</span></span>
+          </div>
+          <p class="card-note">连板梯队还在，说明短线情绪并未完全熄火。高标只作活口观察，不作为次日开仓或接力依据。</p>
+        </article>
+        <article class="sector-card" data-group="compute">
+          <div class="sector-card-head">
+            <div class="sector-name">国产算力权重</div>
+            <span class="tag tag-warn">高位分化 · 等承接</span>
+          </div>
+          <div class="kpi-sub">12-01：创业板指、科创50显著更弱，国产算力权重高位分化，未见回流确认</div>
+          <p class="card-note">隔夜若出现偏暖催化，更容易抬高早盘一致性高开的博弈难度。先看修复时是否有核心标的真正承接，再判断方向，不把高开本身当成买点。</p>
+        </article>
+        <article class="sector-card" data-group="robot">
+          <div class="sector-card-head">
+            <div class="sector-name">人形机器人</div>
+            <span class="tag tag-down">走弱退潮 · 不抄底</span>
+          </div>
+          <div class="kpi-sub">12-01：中军明显走弱，已转入退潮状态；腿式机器人同步偏弱</div>
+          <p class="card-note">退潮方向优先规避。即使个别高标仍有回封或脉冲，也不宜把调整直接理解成布局窗口，更不宜抄底。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="sec-overnight">
+      <div class="section-head">
+        <h2 class="section-title"><span class="step-badge">三</span>隔夜催化与海外映射（12-02 盘前）</h2>
+        <span class="tag tag-warn">外盘偏暖 · 防一致性高开</span>
+      </div>
+      <ul class="idea-list">
+        <li>
+          <div class="idea-k">DeepSeek 开源生产级昇腾推理代码</div>
+          <div class="idea-v">对国产算力修复偏利好，但也容易把早盘预期打得过于一致，从而抬高高开博弈难度。更宜观察高开之后是否有核心承接，而不是把消息面本身当成追涨理由。</div>
+        </li>
+        <li>
+          <div class="idea-k">美股与费城半导体偏暖</div>
+          <div class="idea-v">标普收涨约 0.8%，科技 / AI 领涨，纳指约 +1.31%；费城半导体大涨约 4.7%。海外风险偏好回暖，映射到 A 股芯片与存储链时，更要提防大幅高开后的预期差。</div>
+        </li>
+        <li>
+          <div class="idea-k">韩国出口与 AI 存储偏热</div>
+          <div class="idea-v">韩国 11 月半导体出口高增，HBM 与 AI 存储情绪偏热。可留意中韩半导体 ETF 作为情绪风向标，用来观察高开后是继续分流，还是出现持续回流。</div>
+        </li>
+      </ul>
+    </section>
+
+    <section class="section" id="sec-session">
+      <div class="section-head">
+        <h2 class="section-title"><span class="step-badge">四</span>12-02 早盘节奏与应对思路</h2>
+        <span class="tag tag-info">反弹第 4 天</span>
+      </div>
+      <div class="macro-comment">
+        上周五启动的反弹进入第 4 天。昨天是高潮后的首日调整，今天顺势方向普遍给出修复，但量能尚未有效放大。局部增量行情的弹性因此受限，难持续逼空。
+      </div>
+      <div class="rule-grid">
+        <div class="rule-box">
+          <h3>不追首日高潮</h3>
+          <p>稀土永磁 / 涨价已是高潮首日并尾盘加速，复合集流体与地产前排也偏强。一致性高开和首日高潮，都不作为早盘接力理由。</p>
+        </div>
+        <div class="rule-box">
+          <h3>不抄底退潮方向</h3>
+          <p>人形机器人等已走弱退潮的方向，优先观望。调整不等于布局窗口，避免在亏钱效应还在抬升时抢反弹。</p>
+        </div>
+        <div class="rule-box">
+          <h3>等量能或充分分歧</h3>
+          <p>更耐心的做法，是等待量能改善，或充分分歧之后出现核心承接。修复可以看，持续逼空先不要按主升去交易。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    本页只梳理公开市场结构与节奏观察，不涉及任何个人账户、持仓或操作建议，也不构成投资建议。<br />
+    数据口径：12-01 收盘行情，以及 12-02 盘前外盘与早盘节奏观察。
+  </footer>
+
+  <script>
+    (function () {
+      var row = document.getElementById("filterRow");
+      if (!row) return;
+      var buttons = row.querySelectorAll("[data-filter]");
+      var cards = document.querySelectorAll(".sector-card");
+      row.addEventListener("click", function (ev) {
+        var btn = ev.target.closest("[data-filter]");
+        if (!btn) return;
+        var key = btn.getAttribute("data-filter");
+        for (var i = 0; i < buttons.length; i++) {
+          buttons[i].classList.toggle("is-on", buttons[i] === btn);
+        }
+        for (var j = 0; j < cards.length; j++) {
+          var show = (key === "all") || (cards[j].getAttribute("data-group") === key);
+          cards[j].classList.toggle("is-hide", !show);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
