@@ -2382,7 +2382,7 @@
           return '<span class="tag ' + cls + '">' + esc(s) + '</span>';
         }).join('');
 
-        let rHtml = st.r1_r4_flags ? '<span class="tag tag-down">R1–R4 排雷通过</span>' : '<span class="tag tag-warn">排雷数据未覆盖（待核验）</span>';
+        let rHtml = st.r1_r4_flags ? '<span class="tag tag-down">硬排雷通过</span>' : '<span class="tag tag-warn">排雷数据未覆盖（待核验）</span>';
         if (st.r1_r4_flags) {
           if (Array.isArray(st.r1_r4_flags) && st.r1_r4_flags.length) {
             rHtml = st.r1_r4_flags.map(f => '<span class="tag tag-danger">' + esc(fmtSmartVal(f)) + '</span>').join(' ');
