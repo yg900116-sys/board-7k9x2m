@@ -896,6 +896,36 @@
       padding: 1px 5px;
       white-space: nowrap;
     }
+
+    .fix-btn {
+      font-size: 10px; line-height: 1.3; color: #fbbf24; background: rgba(251,191,36,0.08);
+      border: 1px solid rgba(251,191,36,0.45); border-radius: 4px; padding: 1px 7px; cursor: pointer;
+      font-family: inherit; margin-left: auto;
+    }
+    .fix-btn:active { background: rgba(251,191,36,0.25); }
+    .fix-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; display: none; }
+    .fix-mask.open { display: block; }
+    .fix-sheet {
+      position: fixed; left: 0; right: 0; bottom: 0; max-height: 92vh; overflow-y: auto; z-index: 210;
+      background: #0f172a; border-top: 1px solid rgba(251,191,36,0.5); border-radius: 14px 14px 0 0;
+      padding: 14px 14px 22px; display: none; max-width: 640px; margin: 0 auto; -webkit-overflow-scrolling: touch;
+    }
+    .fix-sheet.open { display: block; }
+    .fix-sheet h4 { margin: 0 0 4px; font-size: 15px; color: #f1f5f9; }
+    .fix-sheet .fx-orig { font-size: 12px; color: #a8b8cf; margin-bottom: 10px; line-height: 1.5; }
+    .fix-sheet label { display: block; font-size: 11px; color: #8496b0; margin: 8px 0 3px; }
+    .fix-sheet input, .fix-sheet select, .fix-sheet textarea {
+      width: 100%; box-sizing: border-box; font-size: 16px; color: #f1f5f9; background: #1e293b;
+      border: 1px solid #334155; border-radius: 6px; padding: 7px 8px; font-family: inherit;
+    }
+    .fix-sheet textarea { resize: vertical; min-height: 56px; }
+    .fix-sheet .fx-out { font-size: 13px; min-height: 76px; color: #fde68a; }
+    .fix-sheet .fx-row { display: flex; gap: 8px; }
+    .fix-sheet .fx-row > div { flex: 1; min-width: 0; }
+    .fix-sheet .fx-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .fix-sheet .fx-actions button { flex: 1; font-size: 14px; padding: 9px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #f1f5f9; cursor: pointer; }
+    .fix-sheet .fx-actions .fx-copy { background: #b45309; border-color: #f59e0b; font-weight: 700; }
+    .fix-sheet .fx-tip { font-size: 11px; color: #8496b0; margin-top: 8px; line-height: 1.5; }
     .chart-note {
       font-size: 11px;
       color: var(--text-muted);
@@ -1304,6 +1334,31 @@
   <main class="container" id="appRoot">
     <div class="empty-state">正在加载盘后复盘数据...</div>
   </main>
+
+  <div class="fix-mask" id="fixMask"></div>
+  <section class="fix-sheet" id="fixSheet" aria-hidden="true">
+    <h4 id="fxTitle">题材归类纠错</h4>
+    <div class="fx-orig" id="fxOrig"></div>
+    <label for="fxTheme">正确题材（可选已有题材，也可手填；不改题材留空）</label>
+    <input id="fxTheme" list="fxThemeList" autocomplete="off" placeholder="例如：先进封装 / 国产链·半导体设备">
+    <datalist id="fxThemeList"></datalist>
+    <div class="fx-row">
+      <div><label for="fxRole">角色</label>
+        <select id="fxRole">
+          <option value="不变">不变</option><option value="中军">中军</option><option value="20cm弹性">20cm弹性</option>
+          <option value="风向标">风向标（只看不买）</option><option value="前排先锋">前排先锋</option>
+          <option value="补涨后排">补涨/后排</option><option value="仅观察">仅观察</option>
+        </select></div>
+      <div><label for="fxScope">范围（可选）</label>
+        <select id="fxScope"><option value="仅当日">仅当日</option><option value="长期生效">长期生效</option></select></div>
+    </div>
+    <label for="fxReason">原因（一句话）</label>
+    <textarea id="fxReason" placeholder="例如：主营是封测，不属于京东概念"></textarea>
+    <label for="fxOut">生成的纠错文本（复制后粘贴发给我，由我落盘）</label>
+    <textarea id="fxOut" class="fx-out" readonly></textarea>
+    <div class="fx-actions"><button type="button" id="fxCancel">关闭</button><button type="button" class="fx-copy" id="fxCopy">📋 复制纠错文本</button></div>
+    <div class="fx-tip" id="fxTip">本页是静态页，不会自动保存；复制后发到聊天里我才会落盘。</div>
+  </section>
 
   <div class="drawer-mask" id="drawerMask"></div>
   <aside class="drawer" id="drawer" aria-hidden="true">
@@ -1850,6 +1905,166 @@
         return normAmt(st.amount);
       }
 
+
+      /* === 近期涨幅（5/10/20日）与题材纠错 === */
+      let gainsMap = {};
+      let stockIndex = {};
+
+      function numOrNull(v) {
+        if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) return null;
+        return Number(v);
+      }
+
+      function buildGainsMap(data) {
+        const m = {};
+        function slot(code) { return m[code] || (m[code] = {}); }
+        const secs = (data && data.sectors) || {};
+        const sectorList = asArray(secs.focus).concat(asArray(secs.watch), asArray(secs.previous_focus || secs.previous_focus_sectors));
+        const sb = normalizeSandbox((data && data.sandbox) || {});
+        const stocks = [];
+        sectorList.forEach(function (sec) {
+          ['a_leaders', 'b_anchors', 'survivors'].forEach(function (k) { asArray(sec[k]).forEach(function (st) { stocks.push(st); }); });
+        });
+        Object.keys(sb).forEach(function (k) { asArray(sb[k]).forEach(function (st) { stocks.push(st); }); });
+        // 1) 排雷口径值：R1=20日涨幅、R2=10日涨幅（优先级最低）
+        stocks.forEach(function (st) {
+          if (!st || !st.code || !st.r1_r4_flags || typeof st.r1_r4_flags !== 'object') return;
+          const v20 = numOrNull(st.r1_r4_flags.r1_val), v10 = numOrNull(st.r1_r4_flags.r2_val);
+          if (v20 !== null) slot(st.code).r20 = v20;
+          if (v10 !== null) slot(st.code).r10 = v10;
+        });
+        // 2) 个股自带字段
+        stocks.forEach(function (st) {
+          if (!st || !st.code) return;
+          [['ret_5d', 'r5'], ['ret_10d', 'r10'], ['ret_20d', 'r20']].forEach(function (p) {
+            const v = numOrNull(st[p[0]]);
+            if (v !== null) slot(st.code)[p[1]] = v;
+          });
+        });
+        // 3) 顶层 stock_gains（优先级最高，由数据包追加）
+        const sg = (data && data.stock_gains) || {};
+        Object.keys(sg).forEach(function (code) {
+          const o = sg[code] || {};
+          [['ret_5d', 'r5'], ['ret_10d', 'r10'], ['ret_20d', 'r20']].forEach(function (p) {
+            const v = numOrNull(o[p[0]]);
+            if (v !== null) slot(code)[p[1]] = v;
+          });
+        });
+        return m;
+      }
+
+      function gainsFor(st) {
+        const out = { r5: null, r10: null, r20: null };
+        if (!st || typeof st !== 'object') return out;
+        const g = (st.code && gainsMap[st.code]) || {};
+        out.r5 = numOrNull(st.ret_5d) !== null ? numOrNull(st.ret_5d) : (g.r5 !== undefined ? g.r5 : null);
+        out.r10 = numOrNull(st.ret_10d) !== null ? numOrNull(st.ret_10d) : (g.r10 !== undefined ? g.r10 : null);
+        out.r20 = numOrNull(st.ret_20d) !== null ? numOrNull(st.ret_20d) : (g.r20 !== undefined ? g.r20 : null);
+        return out;
+      }
+
+      function gainText(code) {
+        const g = gainsFor({ code: code });
+        function f(v) { return v !== null ? fmtSignedPct(v) : '—'; }
+        return '近5日 ' + f(g.r5) + ' / 10日 ' + f(g.r10) + ' / 20日 ' + f(g.r20);
+      }
+
+      function buildStockIndex(data) {
+        const idx = {};
+        function add(st, theme, role) {
+          if (!st || !st.code) return;
+          const o = idx[st.code] || (idx[st.code] = { name: st.name || '', themes: [], roles: [] });
+          if (!o.name && st.name) o.name = st.name;
+          if (theme && o.themes.indexOf(theme) === -1) o.themes.push(theme);
+          if (role && o.roles.indexOf(role) === -1) o.roles.push(role);
+        }
+        const sb = normalizeSandbox((data && data.sandbox) || {});
+        Object.keys(sb).forEach(function (k) { asArray(sb[k]).forEach(function (st) { add(st, k, st.role ? fmtSmartVal(st.role) : ''); }); });
+        const secs = (data && data.sectors) || {};
+        asArray(secs.focus).concat(asArray(secs.watch), asArray(secs.previous_focus || secs.previous_focus_sectors)).forEach(function (sec) {
+          const n = getSectorName(sec);
+          asArray(sec.a_leaders).forEach(function (st) { add(st, n, '前排先锋'); });
+          asArray(sec.b_anchors).forEach(function (st) { add(st, n, '中军'); });
+          asArray(sec.survivors).forEach(function (st) { add(st, n, '前排抗跌'); });
+        });
+        return idx;
+      }
+
+      function renderFixBtn(st) {
+        if (!st || typeof st !== 'object' || !st.code) return '';
+        return '<button type="button" class="fix-btn" data-fix-code="' + esc(st.code) + '" data-fix-name="' + esc(st.name || '') + '">纠错</button>';
+      }
+
+      let fixCtx = null;
+      function fixText() {
+        const c = fixCtx || {};
+        const theme = document.getElementById('fxTheme').value.trim();
+        const role = document.getElementById('fxRole').value;
+        const scope = document.getElementById('fxScope').value;
+        const reason = document.getElementById('fxReason').value.trim();
+        const date = (currentData && currentData.meta && currentData.meta.date) || '';
+        return '【题材纠错】' + c.code + ' ' + (c.name || '') + '：原归类 ' + (c.origTheme || '未知') +
+          (c.origRole ? '（角色 ' + c.origRole + '）' : '') + ' → 改为 ' + (theme || '（题材不变）') +
+          '，角色 ' + role + '，范围 ' + scope + '，原因：' + (reason || '（未填）') + '（复盘日 ' + date + '）';
+      }
+      function refreshFixOut() { document.getElementById('fxOut').value = fixText(); }
+
+      function openFixSheet(code, nameAttr) {
+        const info = stockIndex[code] || { name: nameAttr || '', themes: [], roles: [] };
+        fixCtx = {
+          code: code, name: info.name || nameAttr || '',
+          origTheme: info.themes.length ? info.themes.join(' / ') : '',
+          origRole: info.roles.join(' / ')
+        };
+        document.getElementById('fxTitle').textContent = '题材归类纠错 · ' + fixCtx.name + ' ' + code;
+        document.getElementById('fxOrig').textContent = '当前归类：' + (fixCtx.origTheme || '未知') + (fixCtx.origRole ? '　当前角色：' + fixCtx.origRole : '');
+        document.getElementById('fxThemeList').innerHTML = collectSectorNames(currentData || {}).map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('');
+        document.getElementById('fxTheme').value = '';
+        document.getElementById('fxRole').value = '不变';
+        document.getElementById('fxScope').value = '仅当日';
+        document.getElementById('fxReason').value = '';
+        document.getElementById('fxTip').textContent = '本页是静态页，不会自动保存；复制后发到聊天里我才会落盘。';
+        refreshFixOut();
+        document.getElementById('fixMask').classList.add('open');
+        const sh = document.getElementById('fixSheet'); sh.classList.add('open'); sh.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeFixSheet() {
+        document.getElementById('fixMask').classList.remove('open');
+        const sh = document.getElementById('fixSheet'); sh.classList.remove('open'); sh.setAttribute('aria-hidden', 'true');
+      }
+
+      function copyFixText() {
+        const ta = document.getElementById('fxOut');
+        const tip = document.getElementById('fxTip');
+        refreshFixOut();
+        const txt = ta.value;
+        function done(ok) { tip.textContent = ok ? '✅ 已复制，粘贴发给我即可。' : '复制失败，请长按上方文本手动复制。'; }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () { done(true); }, function () { legacy(); });
+        } else { legacy(); }
+        function legacy() {
+          try { ta.removeAttribute('readonly'); ta.focus(); ta.select(); ta.setSelectionRange(0, txt.length); const ok = document.execCommand('copy'); ta.setAttribute('readonly', ''); done(ok); }
+          catch (e) { done(false); }
+        }
+      }
+
+      ['fxTheme', 'fxRole', 'fxScope', 'fxReason'].forEach(function (id) {
+        const el = document.getElementById(id);
+        el.addEventListener('input', refreshFixOut);
+        el.addEventListener('change', refreshFixOut);
+      });
+      document.getElementById('fxCopy').addEventListener('click', copyFixText);
+      document.getElementById('fxCancel').addEventListener('click', closeFixSheet);
+      document.getElementById('fixMask').addEventListener('click', closeFixSheet);
+      document.addEventListener('click', function (e) {
+        const b = e.target.closest && e.target.closest('[data-fix-code]');
+        if (!b) return;
+        e.preventDefault();
+        e.stopPropagation();
+        openFixSheet(b.getAttribute('data-fix-code'), b.getAttribute('data-fix-name'));
+      }, true);
+
       function stockPct(st) {
         if (!st || typeof st !== 'object') return null;
         const v = st.pct_chg != null ? st.pct_chg : st.pct;
@@ -1859,8 +2074,7 @@
 
       function stockRet5(st) {
         if (!st || typeof st !== 'object') return null;
-        if (st.ret_5d === null || st.ret_5d === undefined || st.ret_5d === '' || !Number.isFinite(Number(st.ret_5d))) return null;
-        return Number(st.ret_5d);
+        return gainsFor(st).r5;
       }
 
       function fieldValue(st, field) {
@@ -1949,11 +2163,14 @@
 
       function renderDim5(st) {
         const pct = stockPct(st);
-        const ret5 = stockRet5(st);
+        const gn = gainsFor(st);
+        function gchip(lbl, v) {
+          return '<span class="dim5-chip num ' + pctClass(v) + '">' + lbl + ' ' + esc(v !== null ? fmtSignedPct(v) : '—') + '</span>';
+        }
         const core = '<div class="dim5-row">' +
           '<span class="dim5-chip num">额 ' + esc(fmtAmountYi(st)) + '</span>' +
           '<span class="dim5-chip num ' + pctClass(pct) + '">涨幅 ' + esc(pct !== null ? fmtSignedPct(pct) : '—') + '</span>' +
-          '<span class="dim5-chip num ' + pctClass(ret5) + '">近5日 ' + esc(ret5 !== null ? fmtSignedPct(ret5) : '—') + '</span>' +
+          gchip('近5日', gn.r5) + gchip('10日', gn.r10) + gchip('20日', gn.r20) + renderFixBtn(st) +
         '</div>';
         if (!isPioneerLike(st)) return core;
         return core + '<div class="dim5-row">' +
@@ -1982,7 +2199,7 @@
 
       function mergeStockPreferRich(a, b) {
         const out = Object.assign({}, a || {}, b || {});
-        ['limit_days', 'board_type', 'zt_time', 'ret_5d', 'is_20cm', 'is_zt', 'amount_yi', 'amount', 'role_tags', 'dims_5', 'one_line_feature', 'kpl_reason'].forEach(function (k) {
+        ['limit_days', 'board_type', 'zt_time', 'ret_5d', 'ret_10d', 'ret_20d', 'r1_r4_flags', 'is_20cm', 'is_zt', 'amount_yi', 'amount', 'role_tags', 'dims_5', 'one_line_feature', 'kpl_reason'].forEach(function (k) {
           if ((out[k] === null || out[k] === undefined || out[k] === '' || (Array.isArray(out[k]) && !out[k].length)) && a && a[k] != null && a[k] !== '') out[k] = a[k];
         });
         if (out.amount_yi == null) {
@@ -2426,6 +2643,7 @@
         const tHtml = targets.map(t =>
           '<div class="kv-item"><div class="kv-k">' + esc(t.role) + '</div>' +
             '<div class="kv-v">' + esc(t.name || '—') + (t.code ? ' <span class="text-muted num">(' + esc(t.code) + ')</span>' : '') + '</div>' +
+            (t.code ? '<div style="font-size:11px;color:#8496b0;margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span class="num">' + esc(gainText(t.code)) + '</span>' + renderFixBtn({ code: t.code, name: t.name }) + '</div>' : '') +
             (t.reason ? '<div style="font-size:11px;color:#a8b8cf;margin-top:4px;line-height:1.45;">' + esc(t.reason) + '</div>' : '') +
           '</div>'
         ).join('');
@@ -2468,6 +2686,8 @@
       /* === 渲染主屏 === */
       function renderApp(data) {
         currentData = data;
+        try { gainsMap = buildGainsMap(data); } catch (e) { gainsMap = {}; }
+        try { stockIndex = buildStockIndex(data); } catch (e) { stockIndex = {}; }
         const meta = data.meta || {};
         const theme = ['red', 'orange', 'green'].includes(meta.risk_theme) ? meta.risk_theme : 'orange';
         document.body.setAttribute('data-theme', theme);
@@ -2836,7 +3056,7 @@
 
         const pbCards = playbooks.length ? '<div class="playbook-grid">' + playbooks.map((pb, idx) => {
           const targets = normalizeDualTargets(pb.dual_targets)
-            .map(t => (t.name || '') + (t.code ? '(' + t.code + ')' : '') + (t.role ? '[' + t.role + ']' : ''))
+            .map(t => (t.name || '') + (t.code ? '(' + t.code + ')' : '') + (t.role ? '[' + t.role + ']' : '') + (t.code ? ' ｛' + gainText(t.code) + '｝' : ''))
             .filter(Boolean)
             .join(' + ');
           const posText = fmtSmartVal(pb.position_pct || '控仓');
