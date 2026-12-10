@@ -1301,6 +1301,24 @@
       }
       .drawer.open { transform: translateY(0); }
     }
+    /* === 日内信号区 / 缺数·降级角标（2026-12-10 v3.0） === */
+    .tag.tag-miss { background-color: rgba(148,163,184,0.14); border-color: #475569; color: #94a3b8; font-size: 10px; padding: 0 5px; margin-left: 4px; font-weight: 600; }
+    .tag.tag-deg { background-color: rgba(249,115,22,0.20); border-color: #f97316; color: #fdba74; font-size: 10px; padding: 0 5px; margin-left: 4px; font-weight: 700; }
+    .idt-cover { font-size: 12px; color: var(--text-sub); margin-bottom: 10px; line-height: 1.7; }
+    .idt-cover strong { color: var(--text-main); }
+    .idt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+    .idt-card { background-color: var(--bg-card-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+    .idt-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .idt-card-name { font-size: 14px; font-weight: 700; color: #f1f5f9; }
+    .idt-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .idt-kv .kv-item.wide { grid-column: 1 / -1; }
+    .idt-sub { font-size: 11px; color: var(--text-muted); font-weight: 500; margin-left: 4px; }
+    .idt-fold { margin-top: 8px; border-top: 1px dashed var(--border); padding-top: 6px; }
+    .idt-fold > summary { cursor: pointer; font-size: 12px; color: #7dd3fc; font-weight: 600; }
+    .idt-fold table.data-table { min-width: 520px; }
+    .stale-banner { margin-top: 12px; padding: 10px 12px; border: 1px solid #f97316; background-color: rgba(249,115,22,0.14); color: #fdba74; border-radius: 8px; font-size: 13px; font-weight: 700; line-height: 1.55; }
+    .degrade-line { margin-top: 8px; padding: 8px 10px; border: 1px solid rgba(249,115,22,0.55); background-color: rgba(249,115,22,0.10); color: #fdba74; border-radius: 6px; font-size: 12px; line-height: 1.6; }
+    @media (max-width: 760px) { .idt-grid { grid-template-columns: minmax(0, 1fr); } }
   </style>
 </head>
 <body data-theme="orange">
@@ -1326,6 +1344,7 @@
       <a class="nav-chip" href="#sec-account">① 盾·账户风控</a>
       <a class="nav-chip" href="#sec-macro">② 锚·大势推演</a>
       <a class="nav-chip" href="#sec-sectors">③ 线·板块节奏</a>
+      <a class="nav-chip" href="#sec-intraday">③+ 板块日内信号</a>
       <a class="nav-chip" href="#sec-sandbox">④ 点·6路沙盘</a>
       <a class="nav-chip" href="#sec-ops">⑤ 矛·作战剧本与持仓</a>
     </nav>
@@ -1425,7 +1444,9 @@
         down5_cnt: { label: '跌幅 ≥5% 家数', fmt: 'cnt' },
         new_high120_cnt: { label: '创120日新高家数', fmt: 'cnt' },
         yzt_avg_premium: { label: '昨日涨停今日溢价', fmt: 'pct' },
-        max_height: { label: '市场连板高度', fmt: 'ban' }
+        max_height: { label: '市场连板高度', fmt: 'ban' },
+        new_high_vs_ma5: { label: '新高强度·对MA5', fmt: 'num2' },
+        new_high_vs_ma10: { label: '新高强度·对MA10', fmt: 'num2' }
       };
 
       const SECTOR_META = {
@@ -2480,10 +2501,10 @@
         if (Array.isArray(raw)) {
           rawHtml = raw.map(item => '<div class="kv-item"><div class="kv-k">' + esc(item.label || item.name || item.key || '指标') + '</div><div class="kv-v num">' + esc(fmtSmartVal(item.value)) + '</div></div>').join('');
         } else if (raw && typeof raw === 'object') {
-          rawHtml = Object.keys(raw).map(k => {
+          rawHtml = Object.keys(raw).filter(k => k !== 'strength_quality' && k !== 'strength_degraded_fields').map(k => {
             const meta = MACRO_META[k] || { label: k, fmt: 'text' };
             const formatted = formatByMeta(raw[k], meta.fmt);
-            return '<div class="kv-item"><div class="kv-k">' + esc(meta.label) + '</div><div class="kv-v num ' + formatted.cls + '">' + esc(formatted.text) + '</div></div>';
+            return '<div class="kv-item"><div class="kv-k">' + esc(meta.label) + '</div><div class="kv-v num ' + formatted.cls + '">' + esc(formatted.text) + degradeBadge(k, raw[k], m) + '</div></div>';
           }).join('');
         }
 
@@ -2495,7 +2516,7 @@
         '</tr>').join('');
 
         const html =
-          '<div class="d-block"><div class="d-block-title">原始 5 维客观指标明细</div>' +
+          '<div class="d-block"><div class="d-block-title">原始 5 维客观指标明细</div>' + strengthNoteHtml(m, true) +
           (rawHtml ? '<div class="kv-grid">' + rawHtml + '</div>' : '<div class="text-muted">暂无原始指标明细</div>') +
           '</div>' +
           '<div class="d-block"><div class="d-block-title">近 5 个交易日大势演变</div>' +
@@ -2707,9 +2728,10 @@
 
         const root = document.getElementById('appRoot');
         root.innerHTML = [
-          buildAccountSection(data.account || {}),
+          buildAccountSection(data.account || {}, data.data_freshness || (data.account || {}).data_freshness || null),
           buildMacroSection(data.macro || {}),
           buildSectorsSection(data.sectors || {}, data.intel_ledger || data.intel_radar || []),
+          safeSection(function () { return buildIntradaySection(data); }, '板块日内信号'),
           buildSandboxSection(data.sandbox || {}),
           buildOpsSection(data.opportunities || {}, data.holdings || []),
           '<div class="footer">二级复盘作战终端 v2.3 · 防抖锁死纯原生渲染 · 支持信息四级溯源与三栏校准 · 页面与数据不含姓名及资金账号</div>'
@@ -2718,7 +2740,7 @@
         bindEvents(data);
       }
 
-      function buildAccountSection(acc) {
+      function buildAccountSection(acc, fresh) {
         const isEmpty = acc.status === 'NO_ACCOUNT_DATA_YET' || acc.net_asset == null;
         const netAsset = Number(acc.net_asset || 0);
         const mtd = acc.mtd_summary || {};
@@ -2736,6 +2758,7 @@
             '<div class="kpi-box"><div class="kpi-label">总仓位 & 融资</div><div class="kpi-val num">' + (acc.position_ratio != null ? fmtNum(acc.position_ratio, 1, '%') : '—') + '</div><div class="kpi-sub">' + esc(acc.margin_status || '未录入 / 待同步') + '</div></div>' +
             '<div class="kpi-box"><div class="kpi-label">累计蚂蚁搬家</div><div class="kpi-val num text-info">' + (mtd.cum_ant_move_out != null ? fmtWan(mtd.cum_ant_move_out) : '—') + '</div><div class="kpi-sub">月度台账：' + asArray(acc.monthly_ledger).length + ' 个月</div></div>' +
           '</div>' +
+          staleBannerHtml(acc, fresh) +
           '<div class="ruler-wrap">' +
             '<div class="ruler-head"><span>风控生命线刻度</span><span class="num">' + (isEmpty ? '刻度预留态' : '净资产 ' + fmtWan(netAsset)) + '</span></div>' +
             '<div class="ruler-track">' +
@@ -2784,7 +2807,185 @@
             '<div class="kpi-box"><div class="kpi-label">融资杠杆开关</div><div class="kpi-val ' + marginCls + '">' + esc(marginText) + '</div><div class="kpi-sub">遵守禁融纪律</div></div>' +
           '</div>' +
           (m.cycle_comment ? '<div class="macro-comment">' + esc(m.cycle_comment) + '</div>' : '') +
+          strengthNoteHtml(m) +
           '<div class="evo-strip">' + evoHtml + '</div>' +
+        '</section>';
+      }
+
+      /* === 缺数 / 降级角标与日内信号区（2026-12-10 v3.0） === */
+      const STRENGTH_KEYS = ['new_high_vs_ma5', 'new_high_vs_ma10'];
+      const STRENGTH_LABELS = { new_high_vs_ma5: '新高强度·对MA5', new_high_vs_ma10: '新高强度·对MA10' };
+
+      function isMissing(v) { return v === null || v === undefined || v === ''; }
+
+      function degradeBadge(key, v, m) {
+        m = m || {};
+        const list = asArray(m.strength_degraded_fields);
+        const degraded = list.indexOf(key) !== -1 || (m.strength_quality === 'DEGRADED' && STRENGTH_KEYS.indexOf(key) !== -1);
+        if (degraded) return '<span class="tag tag-deg">降级</span>';
+        if (isMissing(v)) return '<span class="tag tag-miss">缺数</span>';
+        return '';
+      }
+
+      function strengthNoteHtml(m, onlyText) {
+        m = m || {};
+        const list = asArray(m.strength_degraded_fields);
+        const degraded = m.strength_quality === 'DEGRADED' || list.length > 0;
+        const raw = (m.indicators_raw && typeof m.indicators_raw === 'object' && !Array.isArray(m.indicators_raw)) ? m.indicators_raw : {};
+        const hasKeys = STRENGTH_KEYS.some(function (k) { return k in raw; });
+        if (!degraded && !hasKeys) return '';
+        const cells = STRENGTH_KEYS.map(function (k) {
+          const v = raw[k];
+          const txt = isMissing(v) ? '—' : fmtNum(v, 2);
+          return '<span style="margin-right:14px;">' + esc(STRENGTH_LABELS[k]) + '：<strong class="num">' + esc(txt) + '</strong>' + degradeBadge(k, v, m) + '</span>';
+        }).join('');
+        return '<div class="degrade-line">' + (onlyText ? '' : cells) + (degraded ? '<div>新高/均线强度指标今日降级，不作为强弱依据</div>' : '') + '</div>';
+      }
+
+      function staleBannerHtml(acc, fresh) {
+        fresh = (fresh && typeof fresh === 'object') ? fresh : null;
+        const rej = acc && acc.packet_account_snapshot_rejected;
+        const nulls = fresh ? asArray(fresh.null_fields) : [];
+        const debtBad = !!rej || nulls.some(function (x) { return /debt|liab/i.test(String(x)); });
+        const stale = fresh && (fresh.severity === 'DEGRADED' || fresh.status === 'STALE' || Number(fresh.snapshot_lag_days) > 0 || Number(fresh.stale_trading_days) > 0);
+        if (!stale && !debtBad) return '';
+        const md = function (d) { return d ? String(d).slice(5) : '—'; };
+        const parts = [];
+        if (fresh && (fresh.ledger_date || fresh.snapshot_date)) {
+          const lag = fresh.snapshot_lag_days;
+          parts.push('账本停在 ' + md(fresh.ledger_date) + '、快照停在 ' + md(fresh.snapshot_date) +
+            (lag != null && !Number.isNaN(Number(lag)) ? '（滞后 ' + lag + ' 天）' : ''));
+        }
+        if (debtBad) parts.push('数据包负债字段为空/与截图不符，已按截图口径显示零负债');
+        if (!parts.length) return '';
+        return '<div class="stale-banner">⚠ ' + esc(parts.join('；')) + '。</div>';
+      }
+
+      function safeSection(fn, label) {
+        try { return fn() || ''; } catch (e) {
+          return '<section class="section"><div class="text-muted" style="font-size:12px;">' + esc(label) + '区渲染失败，已跳过：' + esc(e && e.message) + '</div></section>';
+        }
+      }
+
+      function idtMiss() { return '<span class="tag tag-miss">缺数</span>'; }
+      function idtVal(v, fn) { return isMissing(v) ? '—' + idtMiss() : fn(v); }
+      function idtPct(v) { return idtVal(v, function (x) { const n = Number(x); return Number.isNaN(n) ? '—' + idtMiss() : '<span class="' + pctClass(n) + '">' + esc(fmtSignedPct(n)) + '</span>'; }); }
+      function idtRatio(v) { return idtVal(v, function (x) { const n = Number(x); return Number.isNaN(n) ? '—' + idtMiss() : esc((n * 100).toFixed(1) + '%'); }); }
+      function idtCnt(a, b) { return (isMissing(a) || isMissing(b)) ? '—' + idtMiss() : esc(a + ' / ' + b); }
+      function idtBool(v, yes, no) { return isMissing(v) ? '—' + idtMiss() : esc(v ? yes : no); }
+      function idtText(v) { return isMissing(v) ? '—' + idtMiss() : esc(v); }
+      function idtCode6(c) { return String(c || '').replace(/^[a-z]{2}\./i, ''); }
+      function idtName(c) {
+        const c6 = idtCode6(c);
+        let n = (typeof stockIndex === 'object' && stockIndex && stockIndex[c6] && stockIndex[c6].name) || '';
+        if (!n && currentData && currentData.stock_gains && currentData.stock_gains[c6]) n = currentData.stock_gains[c6].name || '';
+        return n ? n + '（' + c6 + '）' : c6;
+      }
+      function idtItem(k, vHtml, wide) { return '<div class="kv-item' + (wide ? ' wide' : '') + '"><div class="kv-k">' + k + '</div><div class="kv-v num">' + vHtml + '</div></div>'; }
+
+      const IDX_NAMES = { sh000852: '中证1000', sz399006: '创业板指', sh000001: '上证指数', sh000688: '科创50', sh000300: '沪深300', sz399001: '深证成指' };
+
+      function buildIntradaySection(data) {
+        const iv = data && data.intraday;
+        if (!iv || typeof iv !== 'object' || Array.isArray(iv) || !Object.keys(iv).length) return '';
+        const cov = iv.coverage || {};
+        const secs = asArray(iv.sectors);
+        const bad = (iv.status && iv.status !== 'OK') || iv.degrade_reason;
+        const covLine = '板块 <strong class="num">' + esc(isMissing(cov.sectors_ok) ? '—' : cov.sectors_ok) + '/' + esc(isMissing(cov.sectors_requested) ? '—' : cov.sectors_requested) + '</strong>；' +
+          '个股层 <strong class="num">' + esc(isMissing(cov.stocks_valid) ? '—' : cov.stocks_valid) + '/' + esc(isMissing(cov.stocks_requested) ? '—' : cov.stocks_requested) + '</strong>' +
+          ' · 数据截至 <strong class="num">' + esc(iv.asof_bar || '—') + '</strong> 这根 bar' + (iv.date ? '（' + esc(iv.date) + '）' : '') +
+          (bad ? ' <span class="tag tag-deg">降级</span> ' + esc(iv.degrade_reason || iv.status) : '') +
+          '<br>板块层与个股层覆盖分开统计；观察板块无个股明细的，标「仅板块层」，不计入个股层。';
+
+        // 指数相对强弱
+        const idx = iv.index_rs && typeof iv.index_rs === 'object' ? iv.index_rs : {};
+        const hhmm = function (t) { const s2 = String(t || ''); return /^\d{4}$/.test(s2) ? s2.slice(0, 2) + ':' + s2.slice(2) : (s2 || '—'); };
+        const idxRows = Object.keys(idx).map(function (k) {
+          const r = idx[k] || {};
+          const inval = r.status && r.status !== 'OK';
+          return '<tr><td>' + esc(IDX_NAMES[k] || k) + (inval ? '<span class="tag tag-deg">降级</span>' : '') + '</td>' +
+            '<td class="num">' + idtPct(r.pct) + '</td>' +
+            '<td class="num">' + esc(isMissing(r.high_time) ? '—' : hhmm(r.high_time)) + (isMissing(r.high_time) ? idtMiss() : '') + '</td>' +
+            '<td class="num">' + idtPct(r.dd_from_high_pp) + '</td>' +
+            '<td class="num">' + idtRatio(r.close_pos_in_range) + '</td>' +
+            '<td class="num">' + idtPct(r.open30_pct) + '</td>' +
+            '<td class="num">' + idtPct(r.pm_pct) + '</td>' +
+            '<td class="num">' + idtPct(r.tail30_pct) + '</td></tr>';
+        }).join('');
+        const idxTable = idxRows ? '<div class="d-block-title" style="margin-top:6px;">指数相对强弱</div><div class="table-scroll"><table class="data-table" style="min-width:560px;"><thead><tr><th>指数</th><th>涨跌</th><th>最高点时间</th><th>距日高回撤</th><th>收盘位置（日内区间）</th><th>开盘30分</th><th>午后</th><th>尾盘30分</th></tr></thead><tbody>' + idxRows + '</tbody></table></div>' : '';
+
+        const cards = secs.map(function (s) {
+          if (!s || typeof s !== 'object') return '';
+          const stocks = (s.stocks && typeof s.stocks === 'object' && !Array.isArray(s.stocks)) ? s.stocks : {};
+          const codes = Object.keys(stocks);
+          const seg = s.seg_amt_share && typeof s.seg_amt_share === 'object' ? s.seg_amt_share : null;
+          const w3a = s.w3a || {}, w3b = s.w3b || {}, w3c = s.w3c || {}, dk = s.double_kill || {};
+          const secBad = (s.status && s.status !== 'OK') || s.degrade_reason;
+          const tierTag = s.tier === 'focus' ? '<span class="tag tag-info">重点</span>' : (s.tier === 'watch' ? '<span class="tag">观察</span>' : '');
+          const layerTag = codes.length ? '<span class="tag tag-purple">个股层 ' + codes.length + ' 只</span>' : '<span class="tag tag-warn">仅板块层</span>';
+          const segHtml = seg ?
+            ['open30', 'am_mid', 'pm', 'tail30'].map(function (k, i) {
+              return ['开盘30分', '上午中段', '午后', '尾盘30分'][i] + ' ' + idtRatio(seg[k]);
+            }).join(' · ') : '—' + idtMiss();
+          const kv = [
+            idtItem('竞价开幅', idtPct(s.open_gap_pct)),
+            idtItem('板块当日均涨 / 距日高回撤（均值 / 最差）', idtPct(s.day_pct_mean) + ' / ' + idtPct(s.dd_from_high_pp) + ' / ' + idtPct(s.dd_from_high_worst)),
+            idtItem('四段成交额占比', segHtml, true),
+            idtItem('收盘相对 VWAP 的偏离<span class="idt-sub">只有偏离值，无 VWAP 绝对价</span>', idtPct(s.vwap_dev_close)),
+            idtItem('收盘位置（日内区间）', idtRatio(s.close_pos_in_range)),
+            idtItem('尾盘承接', '尾盘涨幅 ' + idtPct(s.tail30_pct) + ' · 尾盘成交占比 ' + idtRatio(s.tail_amt_share) + ' · 尾盘 VWAP 偏离 ' + idtPct(s.tail_vwap_dev), true),
+            idtItem('核心池（剔小票）', '均涨 ' + idtPct(s.core_avg_pct_ex_small) + ' · 最大回撤 ' + idtPct(s.core_max_dd_pct) + ' · 样本 ' + esc(isMissing(s.core_n) ? '—' : s.core_n) + ' 只' + (isMissing(s.core_n) ? idtMiss() : ''), true),
+            idtItem('前排守住比例', idtCnt(s.front_hold_cnt, s.front_total) + ' （' + idtRatio(s.front_hold_ratio) + '）'),
+            idtItem('首阴计数（全部/前排，3A 下）', idtCnt(w3a.first_yin_cnt, w3a.front_first_yin_cnt) + '<br><span class="idt-sub" style="margin-left:0;">3A ' + idtBool(w3a.triggered, '已触发', '未触发') + ' · ' + idtText(w3a.verdict) + '</span>'),
+            idtItem('3B 二次跳水不创新低', idtCnt(w3b.no_new_low_cnt, w3b.total) + '<br><span class="idt-sub" style="margin-left:0;">' + idtText(w3b.verdict) + '</span>'),
+            idtItem('3C 午后未破上午低点', idtCnt(w3c.pm_hold_cnt, w3c.total) + '<br><span class="idt-sub" style="margin-left:0;">' + idtText(w3c.verdict) + '</span>'),
+            idtItem('双杀', (isMissing(dk.hit) ? '—' + idtMiss() : (dk.hit ? '<span class="text-up">已命中</span>' : '未命中')) + ' · 高位破位 ' + esc(isMissing(dk.high_break_cnt) ? '—' : dk.high_break_cnt) + ' 家' + (isMissing(dk.high_break_cnt) ? idtMiss() : ''))
+          ].join('');
+
+          let fold = '';
+          const hb = asArray(dk.high_break);
+          if (codes.length || hb.length) {
+            const yn = function (v, yes, no, warnWhenTrue) {
+              if (isMissing(v)) return '—' + idtMiss();
+              const t = v ? yes : no;
+              return (warnWhenTrue ? v : !v) ? '<span class="text-warn">' + esc(t) + '</span>' : esc(t);
+            };
+            const rows = codes.map(function (c) {
+              const st = stocks[c] || {};
+              return '<tr><td>' + esc(idtName(c)) + '</td>' +
+                '<td class="num">' + idtPct(st.open_gap_pct) + '</td>' +
+                '<td class="num">' + idtPct(st.dd_from_high_pp) + '</td>' +
+                '<td class="num">' + idtPct(st.vwap_dev_close) + '</td>' +
+                '<td class="num">' + idtPct(st.tail30_pct) + '</td>' +
+                '<td>' + yn(st.dive2_no_new_low, '是', '否', false) + '</td>' +
+                '<td>' + yn(st.pm_hold_am_low, '是', '否', false) + '</td>' +
+                '<td>' + yn(st.fade_pattern, '是（冲高回落）', '否', true) + '</td></tr>';
+            }).join('');
+            const hbHtml = hb.length ? '<div class="text-muted" style="font-size:12px;margin-top:6px;">高位破位明细：' + hb.map(function (h) {
+              return esc(idtName(h.code)) + ' 昨 ' + fmtSignedPct(h.prev_pct) + ' → 今 ' + fmtSignedPct(h.pct) + (h.broke === true ? '（已破位）' : (h.broke === false ? '（未破位）' : ''));
+            }).join('；') + '</div>' : '';
+            fold = '<details class="idt-fold"><summary>' + (codes.length ? '个股信号明细（' + codes.length + ' 只）' : '高位破位明细（仅板块层，无个股明细）') + '</summary>' +
+              (rows ? '<div class="table-scroll"><table class="data-table"><thead><tr><th>个股</th><th>开盘幅</th><th>距日高回撤</th><th>收盘 VWAP 偏离</th><th>尾盘30分</th><th>二次跳水不创新低</th><th>午后守住上午低点</th><th>冲高回落形态</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') +
+              hbHtml + '</details>';
+          }
+          return '<div class="idt-card">' +
+            '<div class="idt-card-head"><span class="idt-card-name">' + esc(s.theme_name || '—') + '</span><span class="sector-head-tags">' + tierTag + layerTag + (secBad ? '<span class="tag tag-deg">降级</span>' : '') + '</span></div>' +
+            (s.degrade_reason ? '<div class="text-muted" style="font-size:12px;margin-bottom:6px;">' + esc(s.degrade_reason) + '</div>' : '') +
+            '<div class="idt-kv">' + kv + '</div>' + fold + '</div>';
+        }).join('');
+
+        const hold = asArray(iv.holdings);
+        const dkTop = asArray(iv.double_kill);
+        const tail = '<div class="text-muted" style="font-size:12px;margin-top:10px;line-height:1.7;">' +
+          '持仓日内信号：' + (hold.length ? esc(fmtSmartVal(hold)) : '当前无持仓（空仓），无可展示项') + '；' +
+          '全市场双杀：' + (dkTop.length ? esc(fmtSmartVal(dkTop)) : '无') + '</div>';
+
+        return '<section class="section" id="sec-intraday">' +
+          '<div class="section-head"><h2 class="section-title"><span class="step-badge">③+</span>板块日内信号</h2></div>' +
+          '<div class="idt-cover">' + covLine + '</div>' +
+          idxTable +
+          (cards ? '<div class="idt-grid">' + cards + '</div>' : '<div class="empty-state">日内信号为空</div>') +
+          tail +
         '</section>';
       }
 
