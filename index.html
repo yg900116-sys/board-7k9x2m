@@ -938,6 +938,53 @@
     .fix-sheet .fx-actions button { flex: 1; font-size: 14px; padding: 9px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #f1f5f9; cursor: pointer; }
     .fix-sheet .fx-actions .fx-copy { background: #b45309; border-color: #f59e0b; font-weight: 700; }
     .fix-sheet .fx-tip { font-size: 11px; color: #8496b0; margin-top: 8px; line-height: 1.5; }
+
+    /* === 纠错清单（浏览器本地保存，跨次打开保留） === */
+    .fix-btn.is-queued { color: #34d399; background: rgba(52,211,153,0.10); border-color: rgba(52,211,153,0.6); }
+    .fq-fab {
+      position: fixed; right: 12px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 180;
+      font-family: inherit; font-size: 13px; font-weight: 700; color: #fde68a; background: #1e293b;
+      border: 1px solid #f59e0b; border-radius: 999px; padding: 9px 14px; cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    }
+    .fq-fab.is-empty { opacity: 0.45; color: #cbd5e1; border-color: #475569; box-shadow: none; }
+    .fq-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 220; display: none; }
+    .fq-mask.open { display: block; }
+    .fq-sheet {
+      position: fixed; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow-y: auto; z-index: 230;
+      background: #0f172a; border-top: 1px solid rgba(251,191,36,0.5); border-radius: 14px 14px 0 0;
+      padding: 14px 14px calc(22px + env(safe-area-inset-bottom, 0px)); display: none; max-width: 640px; margin: 0 auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .fq-sheet.open { display: block; }
+    .fq-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .fq-sheet h4 { margin: 0; font-size: 15px; color: #f1f5f9; }
+    .fq-x { background: none; border: none; color: #a8b8cf; font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+    .fq-sub { font-size: 11px; color: #8496b0; margin: 4px 0 10px; line-height: 1.5; }
+    .fq-empty { font-size: 13px; color: #a8b8cf; padding: 18px 8px; text-align: center; border: 1px dashed #334155; border-radius: 8px; }
+    .fq-item { border: 1px solid #334155; border-radius: 8px; background: #111827; padding: 8px 10px; margin-bottom: 8px; }
+    .fq-item-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .fq-date { font-size: 11px; color: #93c5fd; background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.35); border-radius: 4px; padding: 0 5px; }
+    .fq-name { font-size: 14px; font-weight: 700; color: #f1f5f9; }
+    .fq-code { font-size: 12px; color: #8496b0; }
+    .fq-del { margin-left: auto; font-family: inherit; font-size: 12px; color: #fca5a5; background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.4); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+    .fq-change { font-size: 13px; color: #fde68a; margin-top: 5px; line-height: 1.5; word-break: break-all; }
+    .fq-meta { font-size: 12px; color: #cbd5e1; margin-top: 3px; line-height: 1.5; word-break: break-all; }
+    .fq-fallback-label { display: block; font-size: 11px; color: #8496b0; margin: 8px 0 3px; }
+    .fq-fallback { width: 100%; box-sizing: border-box; min-height: 110px; font-size: 13px; color: #fde68a; background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 7px 8px; font-family: inherit; }
+    .fq-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .fq-actions button { flex: 1 1 28%; min-width: 90px; font-family: inherit; font-size: 14px; padding: 10px 6px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #f1f5f9; cursor: pointer; }
+    .fq-actions .fq-copy-all { background: #b45309; border-color: #f59e0b; font-weight: 700; }
+    .fq-actions .fq-clear.armed { background: #7f1d1d; border-color: #ef4444; color: #fee2e2; font-weight: 700; }
+    .fq-actions button[disabled] { opacity: 0.45; cursor: not-allowed; }
+    .fq-tip { font-size: 11px; color: #8496b0; margin-top: 8px; line-height: 1.5; }
+    .fq-toast {
+      position: fixed; left: 50%; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+      z-index: 260; background: rgba(15,23,42,0.96); color: #f1f5f9; border: 1px solid rgba(52,211,153,0.6);
+      border-radius: 999px; padding: 8px 16px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease; max-width: 88vw; text-align: center;
+    }
+    .fq-toast.show { opacity: 1; }
     .chart-note {
       font-size: 11px;
       color: var(--text-muted);
@@ -1386,11 +1433,30 @@
     </div>
     <label for="fxReason">原因（一句话）</label>
     <textarea id="fxReason" placeholder="例如：主营是封测，不属于京东概念"></textarea>
-    <label for="fxOut">生成的纠错文本（复制后粘贴发给我，由我落盘）</label>
+    <label for="fxOut">本次纠错文本预览（确认后加入纠错清单，稍后再一次性「复制全部」发给我落盘）</label>
     <textarea id="fxOut" class="fx-out" readonly></textarea>
-    <div class="fx-actions"><button type="button" id="fxCancel">关闭</button><button type="button" class="fx-copy" id="fxCopy">📋 复制纠错文本</button></div>
-    <div class="fx-tip" id="fxTip">本页是静态页，不会自动保存；复制后发到聊天里我才会落盘。</div>
+    <div class="fx-actions"><button type="button" id="fxCancel">关闭</button><button type="button" class="fx-copy" id="fxConfirm">✅ 确认加入纠错清单</button></div>
+    <div class="fx-tip" id="fxTip">本页是静态页，不会自动写回；清单存在本机浏览器里，攒好后在「纠错清单」里一次性复制全部发给我落盘。</div>
   </section>
+
+  <button type="button" class="fq-fab is-empty" id="fqFab" aria-label="打开纠错清单">纠错清单（0）</button>
+  <div class="fq-mask" id="fqMask"></div>
+  <section class="fq-sheet" id="fqSheet" aria-hidden="true" role="dialog" aria-label="题材纠错清单">
+    <div class="fq-head"><h4 id="fqTitle">题材纠错清单（0）</h4><button type="button" class="fq-x" id="fqX" aria-label="关闭">×</button></div>
+    <div class="fq-sub">清单保存在本机浏览器里，关掉页面或换一天打开都还在，可以接着纠错。同一只票再次确认会覆盖旧条目。</div>
+    <div id="fqList"></div>
+    <div id="fqFallbackWrap" style="display:none;">
+      <label class="fq-fallback-label" for="fqFallback">剪贴板不可用，请长按下方文本全选后复制</label>
+      <textarea id="fqFallback" class="fq-fallback" readonly></textarea>
+    </div>
+    <div class="fq-actions">
+      <button type="button" id="fqCopyAll" class="fq-copy-all">📋 复制全部</button>
+      <button type="button" id="fqClear" class="fq-clear">清空清单</button>
+      <button type="button" id="fqClose">关闭</button>
+    </div>
+    <div class="fq-tip" id="fqTip">复制后清单不会自动清空，确认发给我之后再手动清空。</div>
+  </section>
+  <div class="fq-toast" id="fqToast" role="status" aria-live="polite"></div>
 
   <div class="drawer-mask" id="drawerMask"></div>
   <aside class="drawer" id="drawer" aria-hidden="true">
@@ -2059,21 +2125,30 @@
 
       function renderFixBtn(st) {
         if (!st || typeof st !== 'object' || !st.code) return '';
-        return renderLogicBtn(st.code, st.name) + '<button type="button" class="fix-btn" data-fix-code="' + esc(st.code) + '" data-fix-name="' + esc(st.name || '') + '">纠错</button>';
+        const queued = !!findFixQueueItem(st.code);
+        return renderLogicBtn(st.code, st.name) + '<button type="button" class="fix-btn' + (queued ? ' is-queued' : '') + '" data-fix-code="' + esc(st.code) + '" data-fix-name="' + esc(st.name || '') + '">' + (queued ? '纠错✓' : '纠错') + '</button>';
       }
 
       let fixCtx = null;
-      function fixText() {
-        const c = fixCtx || {};
-        const theme = document.getElementById('fxTheme').value.trim();
-        const role = document.getElementById('fxRole').value;
-        const scope = document.getElementById('fxScope').value;
-        const reason = document.getElementById('fxReason').value.trim();
-        const date = (currentData && currentData.meta && currentData.meta.date) || '';
+      function buildFixLine(c) {
+        c = c || {};
         return '【题材纠错】' + c.code + ' ' + (c.name || '') + '：原归类 ' + (c.origTheme || '未知') +
-          (c.origRole ? '（角色 ' + c.origRole + '）' : '') + ' → 改为 ' + (theme || '（题材不变）') +
-          '，角色 ' + role + '，范围 ' + scope + '，原因：' + (reason || '（未填）') + '（复盘日 ' + date + '）';
+          (c.origRole ? '（角色 ' + c.origRole + '）' : '') + ' → 改为 ' + (c.newTheme || '（题材不变）') +
+          '，角色 ' + (c.role || '不变') + '，范围 ' + (c.scope || '仅当日') + '，原因：' + (c.reason || '（未填）') + '（复盘日 ' + (c.date || '') + '）';
       }
+      function currentFixEntry() {
+        const c = fixCtx || {};
+        return {
+          date: (currentData && currentData.meta && currentData.meta.date) || '',
+          code: String(c.code || ''), name: c.name || '',
+          origTheme: c.origTheme || '', origRole: c.origRole || '',
+          newTheme: document.getElementById('fxTheme').value.trim(),
+          role: document.getElementById('fxRole').value,
+          scope: document.getElementById('fxScope').value,
+          reason: document.getElementById('fxReason').value.trim()
+        };
+      }
+      function fixText() { return buildFixLine(currentFixEntry()); }
       function refreshFixOut() { document.getElementById('fxOut').value = fixText(); }
 
       function openFixSheet(code, nameAttr) {
@@ -2086,11 +2161,14 @@
         document.getElementById('fxTitle').textContent = '题材归类纠错 · ' + fixCtx.name + ' ' + code;
         document.getElementById('fxOrig').textContent = '当前归类：' + (fixCtx.origTheme || '未知') + (fixCtx.origRole ? '　当前角色：' + fixCtx.origRole : '');
         document.getElementById('fxThemeList').innerHTML = collectSectorNames(currentData || {}).map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('');
-        document.getElementById('fxTheme').value = '';
-        document.getElementById('fxRole').value = '不变';
-        document.getElementById('fxScope').value = '仅当日';
-        document.getElementById('fxReason').value = '';
-        document.getElementById('fxTip').textContent = '本页是静态页，不会自动保存；复制后发到聊天里我才会落盘。';
+        const queuedItem = findFixQueueItem(code);
+        document.getElementById('fxTheme').value = queuedItem ? (queuedItem.newTheme || '') : '';
+        document.getElementById('fxRole').value = (queuedItem && queuedItem.role) || '不变';
+        document.getElementById('fxScope').value = (queuedItem && queuedItem.scope) || '仅当日';
+        document.getElementById('fxReason').value = queuedItem ? (queuedItem.reason || '') : '';
+        document.getElementById('fxTip').textContent = queuedItem
+          ? '这只票已在纠错清单中（' + (queuedItem.date || '日期未知') + ' 记录），已带出上次内容；再次确认会覆盖旧条目。'
+          : '确认后加入纠错清单（存在本机浏览器里，下次打开还在）；攒好后在悬浮的「纠错清单」里一次性复制全部发给我落盘。';
         refreshFixOut();
         document.getElementById('fixMask').classList.add('open');
         const sh = document.getElementById('fixSheet'); sh.classList.add('open'); sh.setAttribute('aria-hidden', 'false');
@@ -2101,19 +2179,207 @@
         const sh = document.getElementById('fixSheet'); sh.classList.remove('open'); sh.setAttribute('aria-hidden', 'true');
       }
 
-      function copyFixText() {
-        const ta = document.getElementById('fxOut');
-        const tip = document.getElementById('fxTip');
-        refreshFixOut();
-        const txt = ta.value;
-        function done(ok) { tip.textContent = ok ? '✅ 已复制，粘贴发给我即可。' : '复制失败，请长按上方文本手动复制。'; }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(function () { done(true); }, function () { legacy(); });
-        } else { legacy(); }
-        function legacy() {
-          try { ta.removeAttribute('readonly'); ta.focus(); ta.select(); ta.setSelectionRange(0, txt.length); const ok = document.execCommand('copy'); ta.setAttribute('readonly', ''); done(ok); }
-          catch (e) { done(false); }
+      /* === 纠错清单：localStorage 固定键名，不按日期分 === */
+      const FIX_QUEUE_KEY = 'board_fix_queue_v1';
+      let fixQueueMem = [];
+      let fixQueueStorageOk = true;
+
+      function normalizeQueueItem(it) {
+        if (!it || typeof it !== 'object' || !it.code) return null;
+        const o = {
+          date: String(it.date || ''), code: String(it.code), name: String(it.name || ''),
+          origTheme: String(it.origTheme || ''), origRole: String(it.origRole || ''),
+          newTheme: String(it.newTheme || ''), role: String(it.role || '不变'),
+          scope: String(it.scope || '仅当日'), reason: String(it.reason || '')
+        };
+        o.text = String(it.text || '') || buildFixLine(o);
+        return o;
+      }
+      function loadFixQueue() {
+        try {
+          const raw = window.localStorage.getItem(FIX_QUEUE_KEY);
+          const arr = raw ? JSON.parse(raw) : [];
+          const seen = {};
+          const out = [];
+          (Array.isArray(arr) ? arr : []).forEach(function (it) {
+            const o = normalizeQueueItem(it);
+            if (!o) return;
+            if (seen[o.code] !== undefined) { out[seen[o.code]] = o; return; }
+            seen[o.code] = out.length; out.push(o);
+          });
+          fixQueueMem = out;
+          fixQueueStorageOk = true;
+        } catch (e) { fixQueueStorageOk = false; }
+        return fixQueueMem;
+      }
+      function saveFixQueue() {
+        try { window.localStorage.setItem(FIX_QUEUE_KEY, JSON.stringify(fixQueueMem)); fixQueueStorageOk = true; }
+        catch (e) { fixQueueStorageOk = false; }
+        return fixQueueStorageOk;
+      }
+      function findFixQueueItem(code) {
+        code = String(code || '');
+        for (let i = 0; i < fixQueueMem.length; i++) { if (fixQueueMem[i].code === code) return fixQueueMem[i]; }
+        return null;
+      }
+      function upsertFixQueueItem(entry) {
+        const o = normalizeQueueItem(entry);
+        if (!o) return { replaced: false, n: fixQueueMem.length };
+        o.text = buildFixLine(o);
+        let replaced = false;
+        for (let i = 0; i < fixQueueMem.length; i++) {
+          if (fixQueueMem[i].code === o.code) { fixQueueMem[i] = o; replaced = true; break; }
         }
+        if (!replaced) fixQueueMem.push(o);
+        saveFixQueue();
+        return { replaced: replaced, n: fixQueueMem.length };
+      }
+      function removeFixQueueItem(code) {
+        code = String(code || '');
+        fixQueueMem = fixQueueMem.filter(function (it) { return it.code !== code; });
+        saveFixQueue();
+      }
+      function buildFixQueueText() {
+        const lines = ['【题材纠错·批量】共 ' + fixQueueMem.length + ' 条'];
+        fixQueueMem.forEach(function (it) { lines.push(it.text || buildFixLine(it)); });
+        return lines.join('\n');
+      }
+
+      let fqToastTimer = null;
+      function showFqToast(msg) {
+        const t = document.getElementById('fqToast');
+        if (!t) return;
+        t.textContent = msg;
+        t.classList.add('show');
+        if (fqToastTimer) clearTimeout(fqToastTimer);
+        fqToastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+      }
+
+      function syncFixBtnMarks() {
+        document.querySelectorAll('.fix-btn[data-fix-code]').forEach(function (b) {
+          const q = !!findFixQueueItem(b.getAttribute('data-fix-code'));
+          b.classList.toggle('is-queued', q);
+          const label = q ? '纠错✓' : '纠错';
+          if (b.textContent !== label) b.textContent = label;
+        });
+      }
+      function syncFixQueueBadge() {
+        const n = fixQueueMem.length;
+        const fab = document.getElementById('fqFab');
+        fab.textContent = '纠错清单（' + n + '）';
+        fab.classList.toggle('is-empty', n === 0);
+        document.getElementById('fqTitle').textContent = '题材纠错清单（' + n + '）';
+        document.getElementById('fqCopyAll').disabled = n === 0;
+        document.getElementById('fqClear').disabled = n === 0;
+        syncFixBtnMarks();
+      }
+
+      function renderFixQueueList() {
+        const box = document.getElementById('fqList');
+        if (!fixQueueMem.length) {
+          box.innerHTML = '<div class="fq-empty">清单为空。在任意个股的「纠错」里填好后点「✅ 确认加入纠错清单」，就会攒到这里。</div>';
+          return;
+        }
+        box.innerHTML = fixQueueMem.map(function (it) {
+          return '<div class="fq-item" data-fq-item="' + esc(it.code) + '">' +
+            '<div class="fq-item-top">' +
+              '<span class="fq-date">' + esc(it.date || '日期未知') + '</span>' +
+              '<span class="fq-name">' + esc(it.name || '') + '</span>' +
+              '<span class="fq-code num">' + esc(it.code) + '</span>' +
+              '<button type="button" class="fq-del" data-fq-del="' + esc(it.code) + '">删除</button>' +
+            '</div>' +
+            '<div class="fq-change">原归类 ' + esc(it.origTheme || '未知') + (it.origRole ? '（角色 ' + esc(it.origRole) + '）' : '') +
+              ' → 改为 ' + esc(it.newTheme || '（题材不变）') + '</div>' +
+            '<div class="fq-meta">角色 ' + esc(it.role || '不变') + '　范围 ' + esc(it.scope || '仅当日') + '　备注：' + esc(it.reason || '（未填）') + '</div>' +
+          '</div>';
+        }).join('');
+      }
+
+      let fqClearArmed = false;
+      let fqClearTimer = null;
+      function disarmFqClear() {
+        fqClearArmed = false;
+        if (fqClearTimer) { clearTimeout(fqClearTimer); fqClearTimer = null; }
+        const b = document.getElementById('fqClear');
+        b.classList.remove('armed'); b.textContent = '清空清单';
+      }
+      function openFixQueue() {
+        closeFixSheet();
+        loadFixQueue();
+        disarmFqClear();
+        renderFixQueueList();
+        document.getElementById('fqFallbackWrap').style.display = 'none';
+        document.getElementById('fqTip').textContent = fixQueueStorageOk
+          ? '复制后清单不会自动清空，确认发给我之后再手动清空。'
+          : '⚠️ 本浏览器不允许本地保存（可能是无痕模式），清单只在本次打开期间有效，请趁早复制。';
+        syncFixQueueBadge();
+        document.getElementById('fqMask').classList.add('open');
+        const sh = document.getElementById('fqSheet'); sh.classList.add('open'); sh.setAttribute('aria-hidden', 'false');
+      }
+      function closeFixQueue() {
+        disarmFqClear();
+        document.getElementById('fqMask').classList.remove('open');
+        const sh = document.getElementById('fqSheet'); sh.classList.remove('open'); sh.setAttribute('aria-hidden', 'true');
+      }
+
+      function confirmAddFixQueue() {
+        if (!fixCtx || !fixCtx.code) return;
+        const entry = currentFixEntry();
+        const r = upsertFixQueueItem(entry);
+        closeFixSheet();
+        syncFixQueueBadge();
+        if (document.getElementById('fqSheet').classList.contains('open')) renderFixQueueList();
+        showFqToast((r.replaced ? '已更新清单中的这条，' : '已加入，') + '清单共 ' + r.n + ' 条' +
+          (fixQueueStorageOk ? '' : '（本浏览器不允许本地保存，关闭后会丢）'));
+      }
+
+      function copyFixQueueAll() {
+        const tip = document.getElementById('fqTip');
+        if (!fixQueueMem.length) { tip.textContent = '清单为空，没有可复制的内容。'; return; }
+        const txt = buildFixQueueText();
+        function fallbackBox(msg) {
+          const wrap = document.getElementById('fqFallbackWrap');
+          const ta = document.getElementById('fqFallback');
+          wrap.style.display = 'block';
+          ta.value = txt;
+          try { ta.focus(); ta.select(); ta.setSelectionRange(0, txt.length); } catch (e) {}
+          tip.textContent = msg;
+        }
+        function done() { tip.textContent = '✅ 已复制全部 ' + fixQueueMem.length + ' 条，粘贴发给我即可。清单未清空。'; }
+        function legacy() {
+          const wrap = document.getElementById('fqFallbackWrap');
+          const ta = document.getElementById('fqFallback');
+          let ok = false;
+          try {
+            wrap.style.display = 'block'; ta.value = txt;
+            ta.focus(); ta.select(); ta.setSelectionRange(0, txt.length);
+            ok = document.execCommand && document.execCommand('copy');
+          } catch (e) { ok = false; }
+          if (ok) { done(); }
+          else { fallbackBox('剪贴板不可用，请长按下方文本全选后复制。清单未清空。'); }
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(done, legacy);
+        } else { legacy(); }
+      }
+
+      function onFqClearClick() {
+        const b = document.getElementById('fqClear');
+        if (!fixQueueMem.length) return;
+        if (!fqClearArmed) {
+          fqClearArmed = true;
+          b.classList.add('armed'); b.textContent = '再点一次确认清空';
+          document.getElementById('fqTip').textContent = '⚠️ 再点一次「确认清空」才会清空清单；点其他地方或关闭则取消。';
+          fqClearTimer = setTimeout(disarmFqClear, 5000);
+          return;
+        }
+        fixQueueMem = [];
+        saveFixQueue();
+        disarmFqClear();
+        renderFixQueueList();
+        document.getElementById('fqFallbackWrap').style.display = 'none';
+        syncFixQueueBadge();
+        document.getElementById('fqTip').textContent = '清单已清空。';
       }
 
       ['fxTheme', 'fxRole', 'fxScope', 'fxReason'].forEach(function (id) {
@@ -2121,7 +2387,33 @@
         el.addEventListener('input', refreshFixOut);
         el.addEventListener('change', refreshFixOut);
       });
-      document.getElementById('fxCopy').addEventListener('click', copyFixText);
+      document.getElementById('fxConfirm').addEventListener('click', confirmAddFixQueue);
+      document.getElementById('fqFab').addEventListener('click', openFixQueue);
+      document.getElementById('fqClose').addEventListener('click', closeFixQueue);
+      document.getElementById('fqX').addEventListener('click', closeFixQueue);
+      document.getElementById('fqMask').addEventListener('click', closeFixQueue);
+      document.getElementById('fqCopyAll').addEventListener('click', copyFixQueueAll);
+      document.getElementById('fqClear').addEventListener('click', onFqClearClick);
+      document.getElementById('fqList').addEventListener('click', function (e) {
+        const d = e.target.closest && e.target.closest('[data-fq-del]');
+        if (d) {
+          removeFixQueueItem(d.getAttribute('data-fq-del'));
+          disarmFqClear();
+          renderFixQueueList();
+          syncFixQueueBadge();
+          document.getElementById('fqTip').textContent = '已删除 1 条，清单共 ' + fixQueueMem.length + ' 条。';
+          return;
+        }
+        if (fqClearArmed) disarmFqClear();
+      });
+      window.addEventListener('storage', function (e) {
+        if (e.key !== FIX_QUEUE_KEY) return;
+        loadFixQueue();
+        syncFixQueueBadge();
+        if (document.getElementById('fqSheet').classList.contains('open')) renderFixQueueList();
+      });
+      loadFixQueue();
+      syncFixQueueBadge();
       document.getElementById('fxCancel').addEventListener('click', closeFixSheet);
       document.getElementById('fixMask').addEventListener('click', closeFixSheet);
       document.addEventListener('click', function (e) {
@@ -2799,6 +3091,7 @@
           '<div class="footer">二级复盘作战终端 v2.3 · 防抖锁死纯原生渲染 · 支持信息四级溯源与三栏校准 · 页面与数据不含姓名及资金账号</div>'
         ].join('');
 
+        syncFixQueueBadge();
         bindEvents(data);
       }
 
