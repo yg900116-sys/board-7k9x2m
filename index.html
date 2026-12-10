@@ -903,6 +903,18 @@
       font-family: inherit; margin-left: auto;
     }
     .fix-btn:active { background: rgba(251,191,36,0.25); }
+    .logic-btn {
+      font-size: 10px; line-height: 1.3; color: #38bdf8; background: rgba(56,189,248,0.08);
+      border: 1px solid rgba(56,189,248,0.45); border-radius: 4px; padding: 1px 7px; cursor: pointer;
+      font-family: inherit; margin-left: auto;
+    }
+    .logic-btn:active { background: rgba(56,189,248,0.25); }
+    .logic-btn.is-none { color: #8496b0; background: rgba(132,150,176,0.06); border-color: rgba(132,150,176,0.35); }
+    .logic-btn + .fix-btn { margin-left: 6px; }
+    .logic-line { font-size: 13px; color: #f1f5f9; line-height: 1.6; margin-bottom: 8px; }
+    .logic-pts { margin: 0 0 8px 0; padding-left: 18px; font-size: 12px; color: #cbd5e1; line-height: 1.65; }
+    .logic-src { font-size: 11px; color: #8496b0; line-height: 1.6; }
+    .logic-none { font-size: 12px; color: #a8b8cf; line-height: 1.6; }
     .fix-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; display: none; }
     .fix-mask.open { display: block; }
     .fix-sheet {
@@ -1770,6 +1782,7 @@
       }
 
       function openDrawer(title, html) {
+        try { stockDrawerCode = null; } catch (e) {}
         document.getElementById('drawerTitle').textContent = title;
         document.getElementById('drawerBody').innerHTML = html;
         document.getElementById('drawerMask').classList.add('open');
@@ -2012,9 +2025,41 @@
         return idx;
       }
 
+      /* === 星球逻辑（顶层 stock_logic，由 add_zsxq_logic 追加；旧日期没有该字段则不显示按钮） === */
+      let stockLogic = {};
+      let stockDrawerCode = null;
+
+      function renderLogicBtn(code, name) {
+        const e = code && stockLogic[code];
+        if (!e) return '';
+        return '<button type="button" class="logic-btn' + (e.covered ? '' : ' is-none') + '" data-logic-code="' + esc(code) + '" data-logic-name="' + esc(name || e.name || '') + '">' + (e.covered ? '逻辑' : '逻辑·未覆盖') + '</button>';
+      }
+
+      function logicBlockHtml(code) {
+        const e = stockLogic[code];
+        if (!e) return '';
+        const meta = (currentData && currentData.stock_logic_meta) || {};
+        let body;
+        if (e.covered) {
+          body = '<div class="tags-wrap" style="margin-bottom:8px;"><span class="tag tag-info">星球覆盖' + (e.depth ? ' · ' + esc(e.depth) : '') + '</span></div>' +
+            '<div class="logic-line">' + esc(e.logic || '—') + '</div>' +
+            (asArray(e.points).length ? '<ul class="logic-pts">' + asArray(e.points).map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '') +
+            (asArray(e.sources).length ? '<div class="logic-src">来源：' + asArray(e.sources).map(function (x) { return esc((x.date || '') + ' ' + (x.title || '')); }).join('；') + '</div>' : '');
+        } else {
+          body = '<div class="tags-wrap" style="margin-bottom:8px;"><span class="tag tag-warn">星球未覆盖</span></div>' +
+            '<div class="logic-none">' + esc(e.note || '星球里没有查到这只票的相关帖子，这里不用常识补逻辑。') + '</div>';
+        }
+        return '<div class="d-block" id="zsxqLogicBlock"><div class="d-block-title">星球逻辑' + (meta.as_of ? '（检索于 ' + esc(meta.as_of) + '）' : '') + '</div>' + body + '</div>';
+      }
+
+      function openLogicDrawer(code, nameAttr) {
+        const e = stockLogic[code] || {};
+        openDrawer((e.name || nameAttr || '个股') + ' (' + code + ') · 星球逻辑', logicBlockHtml(code));
+      }
+
       function renderFixBtn(st) {
         if (!st || typeof st !== 'object' || !st.code) return '';
-        return '<button type="button" class="fix-btn" data-fix-code="' + esc(st.code) + '" data-fix-name="' + esc(st.name || '') + '">纠错</button>';
+        return renderLogicBtn(st.code, st.name) + '<button type="button" class="fix-btn" data-fix-code="' + esc(st.code) + '" data-fix-name="' + esc(st.name || '') + '">纠错</button>';
       }
 
       let fixCtx = null;
@@ -2085,6 +2130,19 @@
         e.preventDefault();
         e.stopPropagation();
         openFixSheet(b.getAttribute('data-fix-code'), b.getAttribute('data-fix-name'));
+      }, true);
+      document.addEventListener('click', function (e) {
+        const b = e.target.closest && e.target.closest('[data-logic-code]');
+        if (!b) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const code = b.getAttribute('data-logic-code');
+        const blk = document.getElementById('zsxqLogicBlock');
+        if (stockDrawerCode === code && blk && document.getElementById('drawer').classList.contains('open')) {
+          blk.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          return;
+        }
+        openLogicDrawer(code, b.getAttribute('data-logic-name'));
       }, true);
 
       function stockPct(st) {
@@ -2638,6 +2696,7 @@
         const intelHtml = renderIntelTraceBlock(st);
 
         const html =
+          logicBlockHtml(st.code) +
           '<div class="d-block"><div class="d-block-title">角色定位与 1 句盘面特征</div>' +
           '<div class="tags-wrap" style="margin-bottom:8px;">' + renderIntelBadge(st) + (tags || '<span class="tag">常规观察</span>') + '</div>' +
           '<div style="font-size:13px;color:#f1f5f9;">' + esc(fmtSmartVal(st.one_line_feature)) + '</div>' +
@@ -2657,6 +2716,7 @@
           '<div style="margin-bottom:8px;">' + rHtml + '</div>' +
           '<div style="font-size:12px;color:#a8b8cf;"><strong>龙虎榜摘要：</strong>' + esc(lhbText) + '</div></div>';
         openDrawer((st.name || '个股') + ' (' + (st.code || '') + ')', html);
+        stockDrawerCode = st.code || null;
       }
 
       /* === 5. 作战剧本下钻抽屉 === */
@@ -2710,6 +2770,7 @@
         currentData = data;
         try { gainsMap = buildGainsMap(data); } catch (e) { gainsMap = {}; }
         try { stockIndex = buildStockIndex(data); } catch (e) { stockIndex = {}; }
+        stockLogic = (data && data.stock_logic && typeof data.stock_logic === 'object') ? data.stock_logic : {};
         const meta = data.meta || {};
         const theme = ['red', 'orange', 'green'].includes(meta.risk_theme) ? meta.risk_theme : 'orange';
         document.body.setAttribute('data-theme', theme);
@@ -2955,7 +3016,7 @@
             };
             const rows = codes.map(function (c) {
               const st = stocks[c] || {};
-              return '<tr><td>' + esc(idtName(c)) + '</td>' +
+              return '<tr><td>' + esc(idtName(c)) + renderLogicBtn(idtCode6(c), '') + '</td>' +
                 '<td class="num">' + idtPct(st.open_gap_pct) + '</td>' +
                 '<td class="num">' + idtPct(st.dd_from_high_pp) + '</td>' +
                 '<td class="num">' + idtPct(st.vwap_dev_close) + '</td>' +
