@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="robots" content="noindex, nofollow" />
+<title>开盘啦题材库 · 二级复盘作战终端</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { font-size: 14px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-y: scroll; scrollbar-gutter: stable; background-color: #0b0e14; color: #e5e7eb; }
+body { margin: 0; min-height: 100vh; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background-color: #0b0e14; color: #e5e7eb; line-height: 1.5; overflow-x: hidden; }
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+:root { --bg-card: #121722; --bg-card-2: #171e2c; --bg-hover: #1d2638; --border: #222c3f; --border-strong: #32415c; --text-main: #f1f5f9; --text-sub: #a8b8cf; --text-muted: #8496b0;
+  --up: #ef4444; --up-soft: rgba(239,68,68,.14); --up-border: rgba(239,68,68,.38); --down: #10b981; --down-soft: rgba(16,185,129,.14); --down-border: rgba(16,185,129,.38);
+  --warn: #f59e0b; --warn-soft: rgba(245,158,11,.15); --warn-border: rgba(245,158,11,.40); --info: #38bdf8; --info-soft: rgba(56,189,248,.14); --info-border: rgba(56,189,248,.38);
+  --purple: #a78bfa; --purple-soft: rgba(167,139,250,.15); --purple-border: rgba(167,139,250,.42); }
+a { color: #7dd3fc; text-decoration: none; }
+.topbar { position: sticky; top: 0; z-index: 40; background-color: rgba(11,14,20,.96); border-bottom: 1px solid var(--border); border-top: 3px solid var(--warn); }
+.topbar-inner { max-width: 1280px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-dot { width: 10px; height: 10px; border-radius: 50%; background-color: var(--warn); flex-shrink: 0; }
+.brand-title { font-size: 15px; font-weight: 700; color: var(--text-main); white-space: nowrap; }
+.brand-sub { font-size: 12px; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72vw; }
+.topbar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.date-select { height: 32px; padding: 0 10px; border-radius: 6px; background-color: var(--bg-card-2); color: var(--text-main); border: 1px solid var(--border-strong); font-size: 13px; font-weight: 600; outline: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; padding: 0 11px; border-radius: 6px; border: 1px solid var(--border-strong); background-color: var(--bg-card-2); color: var(--text-main); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.btn:hover { background-color: var(--bg-hover); }
+.btn-accent { background-color: var(--info-soft); border-color: var(--info-border); color: #7dd3fc; }
+.nav-strip { max-width: 1280px; margin: 0 auto; padding: 0 16px 8px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.nav-strip::-webkit-scrollbar { display: none; }
+.nav-chip { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; color: var(--text-sub); background-color: var(--bg-card); border: 1px solid var(--border); white-space: nowrap; cursor: pointer; }
+.nav-chip.on { color: #fff; background-color: var(--info-soft); border-color: var(--info-border); }
+.container { max-width: 1280px; margin: 0 auto; padding: 12px 16px 60px; }
+.card { background-color: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+.card h3 { margin: 0 0 8px; font-size: 14px; color: var(--text-main); }
+.muted { color: var(--text-muted); } .sub { color: var(--text-sub); }
+.up { color: var(--up); } .dn { color: var(--down); }
+.miss { color: #fdba74; font-size: 12px; } .miss b { font-weight: 600; }
+.tag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid var(--border-strong); color: var(--text-sub); white-space: nowrap; margin-right: 4px; }
+.tag-info { background: var(--info-soft); border-color: var(--info-border); color: #7dd3fc; }
+.tag-warn { background: var(--warn-soft); border-color: var(--warn-border); color: #fcd34d; }
+.tag-up { background: var(--up-soft); border-color: var(--up-border); color: #fca5a5; }
+.tag-dn { background: var(--down-soft); border-color: var(--down-border); color: #6ee7b7; }
+.tag-pur { background: var(--purple-soft); border-color: var(--purple-border); color: #ddd6fe; }
+.tag-gray { background: rgba(132,150,176,.12); color: var(--text-muted); }
+.kv { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px 12px; margin: 8px 0; }
+.kv > div { min-width: 0; } .kv .k { font-size: 11px; color: var(--text-muted); } .kv .v { font-size: 13px; color: var(--text-main); word-break: break-all; }
+.banner { font-size: 12px; line-height: 1.7; }
+.banner .row { margin: 2px 0; }
+.notice { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--warn-border); background: var(--warn-soft); color: #fcd34d; border-radius: 6px; font-size: 12px; line-height: 1.6; }
+.notice.info { border-color: var(--info-border); background: var(--info-soft); color: #bae6fd; }
+.filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.fchip { padding: 4px 11px; border-radius: 999px; font-size: 12px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-sub); cursor: pointer; }
+.fchip.on { background: var(--info-soft); border-color: var(--info-border); color: #fff; }
+.search { flex: 1; min-width: 160px; height: 32px; padding: 0 10px; border-radius: 6px; background: var(--bg-card-2); border: 1px solid var(--border-strong); color: var(--text-main); font-size: 13px; outline: none; }
+.th { cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.th .nm { font-size: 15px; font-weight: 700; color: var(--text-main); }
+.th .stat { margin-left: auto; font-size: 12px; color: var(--text-sub); display: flex; gap: 10px; flex-wrap: wrap; }
+.th .arrow { color: var(--text-muted); }
+.thsub { font-size: 12px; color: var(--text-sub); margin-top: 4px; }
+.tbody { display: none; margin-top: 8px; border-top: 1px dashed var(--border); padding-top: 8px; }
+.card.open .tbody { display: block; }
+.sec-t { font-size: 12px; font-weight: 700; color: var(--text-sub); margin: 10px 0 4px; }
+.tbl-wrap { overflow-x: auto; }
+table.t { border-collapse: collapse; width: 100%; font-size: 12px; min-width: 560px; }
+table.t th, table.t td { padding: 4px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+table.t th { color: var(--text-muted); font-weight: 600; background: var(--bg-card-2); }
+table.t td.r, table.t th.r { text-align: right; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.trace { display: flex; flex-wrap: wrap; gap: 4px; }
+.tr-c { font-size: 11px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-card-2); color: var(--text-muted); text-align: center; min-width: 58px; }
+.tr-c.focus { border-color: var(--info-border); color: #7dd3fc; background: var(--info-soft); }
+.tr-c.watch { border-color: var(--warn-border); color: #fcd34d; background: var(--warn-soft); }
+.tr-c.merged { border-color: var(--purple-border); color: #ddd6fe; background: var(--purple-soft); }
+.tr-c.red, .tr-c.dropped { border-color: var(--down-border); color: #6ee7b7; background: var(--down-soft); }
+.tr-c.track { border-color: var(--border-strong); color: var(--text-sub); }
+.tr-c.cur { outline: 1px solid #fff; }
+.mx-wrap { overflow-x: auto; max-height: 76vh; }
+table.mx { border-collapse: separate; border-spacing: 0; font-size: 11px; }
+table.mx th, table.mx td { padding: 3px 5px; border-bottom: 1px solid var(--border); text-align: center; white-space: nowrap; }
+table.mx th { position: sticky; top: 0; background: var(--bg-card-2); color: var(--text-sub); z-index: 2; }
+table.mx td:first-child, table.mx th:first-child { position: sticky; left: 0; background: var(--bg-card); text-align: left; z-index: 3; min-width: 110px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; cursor: pointer; color: var(--text-main); font-weight: 600; }
+table.mx th:first-child { z-index: 4; background: var(--bg-card-2); }
+table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
+.empty-state { padding: 30px 10px; text-align: center; color: var(--text-muted); }
+.legend { font-size: 11px; color: var(--text-muted); line-height: 1.8; }
+@media (max-width: 760px) { .kv { grid-template-columns: repeat(2, minmax(0,1fr)); } .container { padding: 10px 10px 60px; } .th .stat { margin-left: 0; width: 100%; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <div>
+        <div class="brand-title">📚 开盘啦题材库</div>
+        <div class="brand-sub" id="metaSub">数据加载中...</div>
+      </div>
+    </div>
+    <div class="topbar-controls">
+      <select id="dateSelect" class="date-select num" aria-label="选择日期"></select>
+      <a class="btn btn-accent" id="backLink" href="./">← 复盘看板</a>
+    </div>
+  </div>
+  <nav class="nav-strip">
+    <span class="nav-chip on" data-tab="day">当日题材库</span>
+    <span class="nav-chip" data-tab="matrix">题材连续性矩阵</span>
+    <span class="nav-chip" data-tab="pool">掉出 / 跟踪 / 红灯</span>
+    <span class="nav-chip" data-tab="about">口径与缺口</span>
+  </nav>
+</header>
+<main class="container" id="app"><div class="empty-state">正在加载题材库...</div></main>
+
+<script>
+(function () {
+  'use strict';
+  var LIB = null, DATE = null, TAB = 'day', FILTER = 'all', QUERY = '';
+  var OPEN = {};
+  var STAGE = { 'B1-启动': ['B1 启动', 'tag-info'], 'B1-首日高潮': ['B1 首日高潮', 'tag-pur'], 'B2': ['B2 加强', 'tag-up'], 'B3': ['B3 分歧', 'tag-warn'], 'B4': ['B4 加速高潮', 'tag-up'], 'B5': ['B5 退潮', 'tag-dn'] };
+  var STAGE_SHORT = { 'B1-启动': 'B1', 'B1-首日高潮': 'B1高', 'B2': 'B2', 'B3': 'B3', 'B4': 'B4', 'B5': 'B5' };
+  var TIER = { focus: ['重点', 'tag-info'], watch: ['观察', 'tag-warn'], ebb: ['退潮', 'tag-dn'], dropped: ['掉出', 'tag-gray'], track: ['跟踪', 'tag-gray'] };
+  var ICE = { STRONG: ['强', 'tag-up'], OK: ['中性', 'tag-gray'], WEAK: ['弱', 'tag-dn'] };
+  var BOARD = { '一字': '一字板', 'T字': 'T字板', '换手': '换手板', '回封': '回封板' };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function isNum(x) { return typeof x === 'number' && isFinite(x); }
+  function f2(x, suf) { return isNum(x) ? (Math.round(x * 100) / 100).toFixed(2) + (suf || '') : null; }
+  function pctH(x) { if (!isNum(x)) return missH('缺数'); return '<span class="num ' + (x > 0 ? 'up' : x < 0 ? 'dn' : '') + '">' + (x > 0 ? '+' : '') + x.toFixed(2) + '%</span>'; }
+  function missH(kind) { return '<span class="miss">—<b>' + esc(kind || '缺数') + '</b></span>'; }
+  function val(x, fmt, kind) { return (x == null || x === '') ? missH(kind) : (fmt ? fmt(x) : esc(x)); }
+  function stageTag(st) { if (!st) return '<span class="tag tag-gray">阶段—缺数</span>'; var s = STAGE[st] || [st, 'tag-gray']; return '<span class="tag ' + s[1] + '">' + esc(s[0]) + '</span>'; }
+  function tierTag(t) { var s = TIER[t] || [t, 'tag-gray']; return '<span class="tag ' + s[1] + '">' + esc(s[0]) + '</span>'; }
+  function shortD(d) { return d.slice(5); }
+  function getDay(d) { return LIB.days[d]; }
+  function qs() { var o = {}; location.search.replace(/^\?/, '').split('&').forEach(function (p) { if (!p) return; var kv = p.split('='); o[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || ''); }); return o; }
+
+  /* ---------- 题材连续性：同一题材在各日的位置 ---------- */
+  function traceOn(name, d) {
+    var day = getDay(d), i;
+    for (i = 0; i < day.themes.length; i++) if (day.themes[i].theme_name === name) return { k: day.themes[i].tier, stage: day.themes[i].stage, zt: day.themes[i].zt_count };
+    for (i = 0; i < day.themes.length; i++) if ((day.themes[i].merged_siblings || []).indexOf(name) >= 0) return { k: 'merged', into: day.themes[i].theme_name };
+    for (i = 0; i < (day.red_light || []).length; i++) if (day.red_light[i].theme_name === name) return { k: 'red', reason: day.red_light[i].reason };
+    for (i = 0; i < (day.dropped || []).length; i++) if (day.dropped[i].theme_name === name) return { k: 'dropped', reason: day.dropped[i].drop_reason };
+    for (i = 0; i < (day.previous_focus || []).length; i++) if (day.previous_focus[i].theme_name === name) return { k: 'track', status: day.previous_focus[i].track_status };
+    return null;
+  }
+  function cellText(t) {
+    if (!t) return '·';
+    if (t.k === 'focus' || t.k === 'watch' || t.k === 'ebb') return (t.k === 'focus' ? '重' : t.k === 'watch' ? '观' : '退') + ' ' + (STAGE_SHORT[t.stage] || '?');
+    if (t.k === 'merged') return '并→' + t.into.slice(0, 4);
+    if (t.k === 'red') return '红灯';
+    if (t.k === 'dropped') return '掉出';
+    if (t.k === 'track') return '跟踪';
+    return '·';
+  }
+  function cellTitle(t) {
+    if (!t) return '当日包内无记录';
+    if (t.k === 'merged') return '被并入「' + t.into + '」';
+    if (t.k === 'red') return '大中军红灯：' + (t.reason || '');
+    if (t.k === 'dropped') return '掉出：' + (t.reason || '');
+    if (t.k === 'track') return '前期主线跟踪：' + (t.status || '');
+    return TIER[t.k][0] + ' · ' + (STAGE[t.stage] ? STAGE[t.stage][0] : '阶段缺数') + (isNum(t.zt) ? ' · 涨停' + t.zt : '');
+  }
+  function traceHtml(name) {
+    var ds = LIB.dates.slice().reverse(), h = '<div class="trace">';
+    ds.forEach(function (d) {
+      var t = traceOn(name, d), cls = t ? t.k : '';
+      if (cls === 'ebb') cls = 'watch';
+      h += '<div class="tr-c ' + cls + (d === DATE ? ' cur' : '') + '" title="' + esc(cellTitle(t)) + '"><div>' + shortD(d) + '</div><div>' + esc(cellText(t)) + '</div></div>';
+    });
+    return h + '</div>';
+  }
+
+  /* ---------- 页面渲染 ---------- */
+  function renderBanner(day) {
+    var m = day.macro || {}, h = '';
+    var nF = 0, nW = 0, nE = 0;
+    day.themes.forEach(function (t) { if (t.tier === 'focus') nF++; else if (t.tier === 'watch') nW++; else nE++; });
+    h += '<div class="card banner">';
+    h += '<div class="row"><b>' + esc(day.date) + '</b> · 数据来源：<span class="tag tag-info">' + esc(day.source_cn || '—') + '</span> · 数据包生成：<span class="num">' + esc((day.generated_at || '').replace('T', ' ').slice(0, 16) || '—') + '</span></div>';
+    h += '<div class="row">市场：大势 ' + val(m.level) + ' / 剧本 ' + val(m.scenario) + ' · 涨停 ' + val(m.zt_count) + ' 家 · 炸板率 ' + val(m.zb_rate, function (x) { return x + '%'; }) + ' · 跌停 ' + val(m.dt_count) + ' · 最高板 ' + val(m.max_height) + ' · 两市成交 ' + val(m.total_amt_yi, function (x) { return (x / 10000).toFixed(2) + ' 万亿'; }) + ' · 中证1000 ' + pctH(m.idx_1000_pct) + '</div>';
+    h += '<div class="row">题材池：重点 <b>' + nF + '</b> · 观察 <b>' + nW + '</b> · 退潮 <b>' + nE + '</b> · 掉出 ' + (day.has_v3_pool ? '<b>' + (day.dropped_count != null ? day.dropped_count : (day.dropped || []).length) + '</b>' : missH('旧包无此项')) + ' · 前期主线跟踪 <b>' + (day.previous_focus || []).length + '</b> · 大中军红灯 <b>' + (day.red_light || []).length + '</b></div>';
+    // 口径差异提示
+    var idx = LIB.dates.indexOf(day.date), prev = idx < LIB.dates.length - 1 ? getDay(LIB.dates[idx + 1]) : null;
+    if (prev && prev.source !== day.source) h += '<div class="notice">⚠️ 本日数据口径（' + esc(day.source_cn) + '）与前一日（' + esc(prev.source_cn) + '）不同：题材名称与合并方式可能整体变动，跨日对照时请当心，别把「改名/重新合并」误读成「题材消失」。</div>';
+    if (!day.has_v3_pool) h += '<div class="notice info">ℹ️ 本日数据包为旧版：没有冰点、空间、纠偏统计和「掉出」清单，相关位置显示「—旧包无此项」，不是 0。</div>';
+    h += '</div>';
+    return h;
+  }
+
+  function stockRows(arr, kind) {
+    if (!arr || !arr.length) return '<div class="muted">—（本日无）</div>';
+    var h = '<div class="tbl-wrap"><table class="t"><thead><tr><th>个股</th><th class="r">涨幅</th>';
+    if (kind === 'a') h += '<th>连板</th><th>形态</th><th>封板时间</th><th class="r">开板次</th><th class="r">成交额</th><th class="r">5日涨幅</th><th>来源分支</th>'; else h += '<th class="r">成交额</th><th>判定</th>';
+    h += '</tr></thead><tbody>';
+    arr.forEach(function (s) {
+      h += '<tr><td><b>' + esc(s.name) + '</b> <span class="muted num">' + esc(s.code) + '</span>' + (s.is_20cm ? ' <span class="tag tag-pur">20cm</span>' : '') + '</td><td class="r">' + pctH(s.pct) + '</td>';
+      if (kind === 'a') {
+        h += '<td>' + (isNum(s.limit_days) ? (s.limit_days > 0 ? s.limit_days + '板' : '<span class="muted">未涨停</span>') : missH()) + '</td>';
+        h += '<td>' + (s.board_type ? esc(BOARD[s.board_type] || s.board_type) : (s.is_zt === 0 ? '<span class="muted">—</span>' : missH())) + '</td>';
+        h += '<td class="num">' + (s.zt_time ? esc(s.zt_time) : '<span class="muted">—</span>') + '</td>';
+        h += '<td class="r num">' + (isNum(s.break_times) ? s.break_times : missH()) + '</td>';
+        h += '<td class="r num">' + (isNum(s.amount_yi) ? s.amount_yi.toFixed(2) + ' 亿' : missH()) + '</td>';
+        h += '<td class="r">' + pctH(s.ret_5d) + '</td>';
+        h += '<td>' + (s.from_sibling ? '<span class="tag tag-pur">' + esc(s.from_sibling) + '</span>' : '<span class="muted">本题材</span>') + '</td>';
+      } else {
+        h += '<td class="r num">' + (isNum(s.amount) ? (s.amount / 1e8).toFixed(2) + ' 亿' : missH()) + '</td><td>' + (s.grade === 'TRUE_CORE' ? '<span class="tag tag-info">真中军</span>' : '<span class="muted">—</span>') + '</td>';
+      }
+      h += '</tr>';
+    });
+    return h + '</tbody></table></div>';
+  }
+
+  function v3Block(t, day) {
+    var h = '';
+    if (!day.has_v3_pool) {
+      return '<div class="sec-t">冰点 / 空间 / 纠偏</div><div class="muted">' + missH('旧包无此项') + ' 本日数据包早于 v3.0，没有这三项。</div>';
+    }
+    h += '<div class="sec-t">冰点质量（破冰）</div>';
+    if (t.ice) {
+      var ig = ICE[t.ice.ice_grade] || [t.ice.ice_grade || '—', 'tag-gray'];
+      h += '<div><span class="tag ' + ig[1] + '">' + esc(ig[0]) + '</span> ' + esc(t.ice.ice_label || '') + ' · <span class="sub">' + esc(t.ice.ice_reason || '') + '</span></div>';
+      h += '<div class="muted" style="font-size:12px;">最高连板 ' + val(t.ice.lianban_max) + ' · 2板及以上 ' + val(t.ice.lianban_cnt2) + ' 家 · 炸板 ' + val(t.ice.zb_cnt) + ' 家 · 封单合计 ' + val(t.ice.seal_fund_sum, function (x) { return (x / 1e8).toFixed(2) + ' 亿'; }) + ' · 平均开板 ' + val(t.ice.break_avg) + ' 次</div>';
+    } else h += '<div>' + missH() + '</div>';
+    h += '<div class="sec-t">阶段空间</div>';
+    if (t.space) {
+      var sp = t.space, trim = sp.space_flag === 'TRIM';
+      h += '<div><span class="tag ' + (trim ? 'tag-warn' : 'tag-gray') + '">' + esc(sp.space_label || '—') + '</span>' + (sp.headroom_warn ? '<span class="tag tag-warn">余量预警</span>' : '') + ' <span class="sub">' + esc(sp.space_reason || '') + '</span></div>';
+      h += '<div class="muted" style="font-size:12px;">近10日 ' + pctH(sp.ret_10d) + ' · 近20日 ' + pctH(sp.ret_20d) + ' · 偏离20日线 ' + pctH(sp.ma20_dev) + ' · 距放弃线余量 ' + val(sp.headroom, function (x) { return x + ' 个百分点'; }) + ' · 样本 ' + val(sp.sample_n && sp.sample_n.ret10, function (x) { return x + ' 只'; }) + '</div>';
+    } else h += '<div>' + missH() + '</div>';
+    h += '<div class="sec-t">纠偏标记（本地个股标签纠偏表对该题材的作用）</div>';
+    if (t.tag_adjust) {
+      var ta = t.tag_adjust;
+      h += '<div>' + (ta.applied ? '<span class="tag tag-pur">已生效</span>' : '<span class="tag tag-gray">未生效</span>') + ' 排除 ' + val(ta.excluded) + ' · 纳入 ' + val(ta.included) + ' · 触及 ' + val(ta.touched) + '</div>';
+    } else h += '<div>' + missH() + '</div>';
+    return h;
+  }
+
+  function themeCard(t, day) {
+    var key = day.date + '|' + t.theme_name, open = OPEN[key] ? ' open' : '';
+    var h = '<div class="card' + open + '" data-key="' + esc(key) + '">';
+    h += '<div class="th" data-toggle="1">' + tierTag(t.tier) + '<span class="nm">' + esc(t.theme_name) + '</span>' + stageTag(t.stage);
+    if ((t.merged_siblings || []).length) h += '<span class="tag tag-pur">并入 ' + t.merged_siblings.length + ' 个分支</span>';
+    h += '<span class="stat num"><span>涨停 <b>' + val(t.zt_count) + '</b></span><span>强势 <b>' + val(t.strong_count) + '</b></span><span>中军均涨 ' + pctH(t.b_avg_pct) + '</span><span>在池 <b>' + val(t.in_pool_days) + '</b> 天</span><span class="arrow">' + (open ? '▾' : '▸') + '</span></span></div>';
+    h += '<div class="thsub">' + (t.stage_reason ? esc(t.stage_reason) : missH('缺数')) + (t.intraday_role ? ' · 日内角色：' + esc(t.intraday_role) : '') + (t.intraday_detail ? ' · ' + esc(t.intraday_detail) : '') + '</div>';
+    h += '<div class="tbody">';
+    h += '<div class="kv">';
+    h += '<div><div class="k">成分股数（开盘啦题材内）</div><div class="v num">' + val(t.stock_count) + '</div></div>';
+    h += '<div><div class="k">涨停密度</div><div class="v num">' + val(t.zt_density, function (x) { return (x * 100).toFixed(1) + '%'; }) + '</div></div>';
+    h += '<div><div class="k">炸板率</div><div class="v num">' + val(t.zb_rate, function (x) { return x + '%'; }) + '</div></div>';
+    h += '<div><div class="k">中军均涨口径</div><div class="v">' + (t.b_avg_src === 'true_core' ? '真中军' : t.b_avg_src === 'no_anchor' ? '<span class="miss">无合格中军<b>（均涨仅供参考）</b></span>' : (t.b_avg_src ? esc(t.b_avg_src) : (day.has_v3_pool ? missH() : missH('旧包无此项')))) + '</div></div>';
+    h += '<div><div class="k">3日量比</div><div class="v num">' + (day.has_v3_pool ? val(t.vol_ratio_3d) : missH('旧包无此项')) + '</div></div>';
+    h += '<div><div class="k">回调天数 / 活跃天数</div><div class="v num">' + (day.has_v3_pool ? val(t.pullback_days) + ' / ' + val(t.active_days) : missH('旧包无此项')) + '</div></div>';
+    h += '<div><div class="k">退潮(B5)连续天数</div><div class="v num">' + (day.has_v3_pool ? val(t.b5_streak) : missH('旧包无此项')) + '</div></div>';
+    h += '</div>';
+    h += v3Block(t, day);
+    h += '<div class="sec-t">合并来源（被并入本题材的开盘啦原题材）</div>';
+    h += (t.merged_siblings || []).length ? '<div class="chips">' + t.merged_siblings.map(function (x) { return '<span class="tag tag-pur">' + esc(x) + '</span>'; }).join('') + '</div>' : '<div class="muted">无（单题材，未合并其他分支）</div>';
+    h += '<div class="sec-t">开盘啦细分分支（当日有动静的分支）</div>';
+    if ((t.active_branches || []).length) {
+      h += '<div class="tbl-wrap"><table class="t"><thead><tr><th>分支</th><th class="r">股数</th><th class="r">强势</th><th class="r">涨停</th><th class="r">均涨</th></tr></thead><tbody>';
+      t.active_branches.forEach(function (b) { h += '<tr><td>' + esc(b.branch) + '</td><td class="r num">' + val(b.stock_count) + '</td><td class="r num">' + val(b.strong_count) + '</td><td class="r num">' + val(b.zt_count) + '</td><td class="r">' + pctH(b.avg_pct) + '</td></tr>'; });
+      h += '</tbody></table></div>';
+    } else h += '<div class="muted">—（本日包内未拆出细分分支；不代表该题材没有分支）</div>';
+    h += '<div class="sec-t">前排先锋（涨停或涨幅≥7%，包内最多保留 5–8 只）</div>' + stockRows(t.a_leaders, 'a');
+    h += '<div class="sec-t">中军（成交额靠前的非涨停股，最多 4 只）</div>' + stockRows(t.b_anchors, 'b');
+    if (t.sandbox && t.sandbox.length) {
+      var by = {}, order = [];
+      t.sandbox.forEach(function (c) { var b = c.branch || '分支缺数'; if (!by[b]) { by[b] = []; order.push(b); } by[b].push(c); });
+      h += '<div class="sec-t">沙盘候选及其开盘啦分支（来自选股沙盘，仅重点题材有）</div>';
+      order.forEach(function (b) { h += '<div style="margin:2px 0;"><span class="tag tag-info">' + esc(b) + '</span> ' + by[b].map(function (c) { return esc(c.name) + '<span class="muted">(' + esc(c.role || '—') + ' ' + (isNum(c.pct) ? (c.pct > 0 ? '+' : '') + c.pct.toFixed(1) + '%' : '缺数') + ')</span>'; }).join('、') + '</div>'; });
+    }
+    if ((t.common_dropped || []).length) h += '<div class="sec-t">掉队个股（包内记录）</div><div>' + t.common_dropped.map(esc).join('、') + '</div>';
+    h += '<div class="sec-t">近日轨迹（该题材名在各日的位置；「并→」表示被并入别的题材）</div>' + traceHtml(t.theme_name);
+    if ((t.history_5d || []).length) {
+      h += '<div class="sec-t">包内入池记录（最近几次）</div><div class="muted" style="font-size:12px;">' + t.history_5d.map(function (x) { return esc(x.date.slice(5)) + ' ' + esc(TIER[x.tier] ? TIER[x.tier][0] : x.tier) + ' ' + esc(STAGE[x.stage] ? STAGE[x.stage][0] : x.stage) + '(中军均涨' + (isNum(x.b_avg_pct) ? x.b_avg_pct + '%' : '缺数') + ')'; }).join(' → ') + '</div>';
+    }
+    h += '</div></div>';
+    return h;
+  }
+
+  function matchQuery(t) {
+    if (!QUERY) return true;
+    var q = QUERY.toLowerCase(), pool = [t.theme_name].concat(t.merged_siblings || []);
+    (t.a_leaders || []).concat(t.b_anchors || []).concat(t.sandbox || []).forEach(function (s) { pool.push(s.name, s.code, s.branch || ''); });
+    (t.active_branches || []).forEach(function (b) { pool.push(b.branch); });
+    return pool.join('|').toLowerCase().indexOf(q) >= 0;
+  }
+
+  function renderDay() {
+    var day = getDay(DATE), h = renderBanner(day);
+    var counts = { all: day.themes.length, focus: 0, watch: 0, ebb: 0 };
+    day.themes.forEach(function (t) { counts[t.tier] = (counts[t.tier] || 0) + 1; });
+    h += '<div class="filters">';
+    [['all', '全部'], ['focus', '重点'], ['watch', '观察'], ['ebb', '退潮']].forEach(function (f) { h += '<span class="fchip' + (FILTER === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + ' ' + (counts[f[0]] || 0) + '</span>'; });
+    h += '<input class="search" id="q" placeholder="搜题材 / 个股名 / 代码 / 分支" value="' + esc(QUERY) + '" />';
+    h += '</div>';
+    var list = day.themes.filter(function (t) { return (FILTER === 'all' || t.tier === FILTER) && matchQuery(t); });
+    if (!list.length) h += '<div class="empty-state">没有符合条件的题材</div>';
+    list.forEach(function (t) { h += themeCard(t, day); });
+    if (day.has_v3_pool && (day.dropped || []).length && (FILTER === 'all')) {
+      h += '<div class="card"><h3>本日掉出的题材（' + (day.dropped_count != null ? day.dropped_count : day.dropped.length) + '）</h3>' + droppedTable(day) + '</div>';
+    }
+    return h;
+  }
+
+  function droppedTable(day) {
+    var h = '<div class="tbl-wrap"><table class="t"><thead><tr><th>题材</th><th>此前池状态</th><th>此前阶段</th><th>最后在池日</th><th class="r">已掉出天数</th><th>掉出原因</th></tr></thead><tbody>';
+    day.dropped.forEach(function (x) {
+      h += '<tr><td><b>' + esc(x.theme_name) + '</b></td><td>' + tierTag(x.prev_tier) + '</td><td>' + stageTag(x.prev_stage) + '</td><td class="num">' + esc(x.last_in_date || '—') + '</td><td class="r num">' + val(x.days_out) + '</td><td>' + esc(x.drop_reason || '—') + '</td></tr>';
+    });
+    return h + '</tbody></table></div>';
+  }
+
+  function renderMatrix() {
+    var ds = LIB.dates.slice().reverse(), names = {}, i, j;
+    ds.forEach(function (d) { getDay(d).themes.forEach(function (t) { names[t.theme_name] = 1; }); });
+    var rows = Object.keys(names).map(function (n) {
+      var cnt = 0, cells = ds.map(function (d) { var t = traceOn(n, d); if (t) cnt++; return t; });
+      var heads = cells.filter(function (t) { return t && (t.k === 'focus' || t.k === 'watch' || t.k === 'ebb'); }).length;
+      return { n: n, cells: cells, cnt: cnt, heads: heads };
+    }).sort(function (a, b) { return b.heads - a.heads || b.cnt - a.cnt || (a.n < b.n ? -1 : 1); });
+    var h = '<div class="card"><h3>题材连续性矩阵</h3><div class="legend">每行是一个出现过的题材名，每列是一个交易日。「重/观/退」= 当日在重点/观察/退潮池，后面是阶段（B1 启动、B3 分歧、B4 加速高潮、B5 退潮）；「并→」= 当日被并入别的题材；「掉出」「红灯」「跟踪」来自包内清单；「·」= 当日包内无记录。同一个题材常因开盘啦合并方式不同而换名，请结合「并→」阅读。点题材名可回到当日库里搜它。<br>列：' + ds.length + ' 个交易日（' + shortD(ds[0]) + ' ~ ' + shortD(ds[ds.length - 1]) + '）；行：' + rows.length + ' 个题材。</div></div>';
+    h += '<div class="card"><div class="mx-wrap"><table class="mx"><thead><tr><th>题材</th>' + ds.map(function (d) { return '<th class="num' + (d === DATE ? ' cur' : '') + '">' + shortD(d) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    rows.forEach(function (r) {
+      h += '<tr><td data-q="' + esc(r.n) + '" title="' + esc(r.n) + '">' + esc(r.n) + '</td>' + r.cells.map(function (t, k) {
+        var cls = t ? (t.k === 'ebb' ? 'watch' : t.k) : '';
+        var bg = cls === 'focus' ? 'background:rgba(56,189,248,.18);color:#7dd3fc;' : cls === 'watch' ? 'background:rgba(245,158,11,.15);color:#fcd34d;' : cls === 'merged' ? 'background:rgba(167,139,250,.15);color:#ddd6fe;' : (cls === 'red' || cls === 'dropped') ? 'background:rgba(16,185,129,.14);color:#6ee7b7;' : cls === 'track' ? 'color:#a8b8cf;' : 'color:#4b5a73;';
+        return '<td class="' + (ds[k] === DATE ? 'cur' : '') + '" style="' + bg + '" title="' + esc(cellTitle(t)) + '">' + esc(cellText(t)) + '</td>';
+      }).join('') + '</tr>';
+    });
+    return h + '</tbody></table></div></div>';
+  }
+
+  function renderPool() {
+    var day = getDay(DATE), h = renderBanner(day);
+    h += '<div class="card"><h3>本日掉出的题材</h3>';
+    if (!day.has_v3_pool) h += '<div class="muted">' + missH('旧包无此项') + ' 本日数据包没有「掉出」清单（v3.0 起才有）。</div>';
+    else if (!(day.dropped || []).length) h += '<div class="muted">本日无掉出记录。</div>';
+    else h += droppedTable(day);
+    h += '</div>';
+    h += '<div class="card"><h3>前期主线跟踪（刚退出重点池、还在观察的老主线）</h3>';
+    if (!(day.previous_focus || []).length) h += '<div class="muted">—</div>';
+    else {
+      h += '<div class="tbl-wrap"><table class="t"><thead><tr><th>题材</th><th>跟踪状态</th><th class="r">回调天数</th><th class="r">在池天数</th><th class="r">中军均涨</th><th class="r">5日线守住率</th><th class="r">10日线守住率</th><th>仍有活口</th></tr></thead><tbody>';
+      day.previous_focus.forEach(function (p) {
+        h += '<tr><td><b>' + esc(p.theme_name) + '</b></td><td>' + esc(p.track_status || '—') + '</td><td class="r num">' + val(p.pullback_days) + '</td><td class="r num">' + val(p.in_pool_days) + '</td><td class="r">' + pctH(p.b_avg_pct) + '</td><td class="r num">' + val(p.ma5_hold_ratio, function (x) { return (x * 100).toFixed(0) + '%'; }) + '</td><td class="r num">' + val(p.ma10_hold_ratio, function (x) { return (x * 100).toFixed(0) + '%'; }) + '</td><td>' + ((p.survivors || []).map(function (s) { return esc(s.name) + '(' + (isNum(s.pct) ? (s.pct > 0 ? '+' : '') + s.pct.toFixed(1) + '%' : '缺数') + ')'; }).join('、') || '—') + '</td></tr>';
+      });
+      h += '</tbody></table></div>';
+    }
+    h += '</div><div class="card"><h3>大中军红灯（退潮预警）</h3>';
+    h += (day.red_light || []).length ? '<div class="chips">' + day.red_light.map(function (r) { return '<span class="tag tag-dn">' + esc(r.theme_name) + ' · ' + esc(r.reason || '') + '</span>'; }).join('') + '</div>' : '<div class="muted">本日无红灯。</div>';
+    return h + '</div>';
+  }
+
+  function renderAbout() {
+    var ds = LIB.dates;
+    return '<div class="card"><h3>口径说明</h3><div class="legend" style="font-size:12px;">' +
+      '· 本页展示的是每日数据包里的「开盘啦题材层」原始口径，已入库 ' + ds.length + ' 个交易日（' + shortD(ds[ds.length - 1]) + ' ~ ' + shortD(ds[0]) + '）。<br>' +
+      '· 它与复盘看板的「实战主线」不是一回事：复盘看板会按产业链合并并人工校准阶段；这里不叠加任何个股/题材纠错，保持原貌，便于你发现归类错位。<br>' +
+      '· 重点池 / 观察池 / 退潮池 / 掉出：是数据包按当日强度筛进候选池的结果，不是开盘啦全部题材。<br>' +
+      '· 阶段含义：B1 启动（首日或刚起）、B1 首日高潮、B3 分歧、B4 加速高潮、B5 退潮；复盘看板里另有按宪法校准出的 B2 加强。<br></div></div>' +
+      '<div class="card"><h3>数据缺口（如实）</h3><div class="legend" style="font-size:12px;">' +
+      '· <b>没有全量题材库</b>：数据包只含当日筛进池的题材（重点4 + 观察5，12-10 起另有掉出清单），开盘啦几百个题材的全貌没有。<br>' +
+      '· <b>没有全成分股</b>：每个题材只保留前排先锋（涨停或涨幅≥7%）与中军（成交额前4）；成分股总数只给个数，名单在写包时被剥离。像半导体设备里的中微、北方华创等未涨停、成交额不够靠前的股，在包里就看不到。<br>' +
+      '· <b>合并后的分支名单有限</b>：被并入的原题材只留名字（并入来源），其各自的成分股和强度没有单独保留。<br>' +
+      '· <b>冰点 / 空间 / 纠偏 / 掉出</b>：12-10 之后的 v3.0 包才有；11-27 ~ 12-09 的包没有，页面标「旧包无此项」。<br>' +
+      '· <b>数据口径变更</b>：12-10 起题材底盘由「开盘啦题材口径」变成「开盘啦涨停快照口径」，题材名和合并方式会整体变动。<br>' +
+      '· <b>个别字段缺失</b>：例如 12-10 观察池的炸板率、日内时段占比包里没给，页面显示「—缺数」，不填 0。<br>' +
+      '· 11-27 的包是 12-01 补生成的，不是当晚原包。<br></div></div>';
+  }
+
+  function render() {
+    if (!LIB || !DATE) return;
+    var app = document.getElementById('app'), h = '';
+    if (TAB === 'day') h = renderDay(); else if (TAB === 'matrix') h = renderMatrix(); else if (TAB === 'pool') h = renderPool(); else h = renderAbout();
+    app.innerHTML = h;
+    var day = getDay(DATE);
+    document.getElementById('metaSub').textContent = DATE + ' · ' + (day.source_cn || '') + ' · 题材 ' + day.themes.length + ' 个 · 已存 ' + LIB.dates.length + ' 个交易日';
+    var q = document.getElementById('q'); if (q) { q.addEventListener('input', function () { var pos = q.selectionStart; QUERY = q.value.trim(); render(); var q2 = document.getElementById('q'); q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (e) {} }); }
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    var chip = t.closest && t.closest('.nav-chip'); if (chip && chip.dataset.tab) { TAB = chip.dataset.tab; document.querySelectorAll('.nav-chip').forEach(function (c) { c.classList.toggle('on', c === chip); }); render(); window.scrollTo(0, 0); return; }
+    var f = t.closest && t.closest('.fchip'); if (f) { FILTER = f.dataset.f; render(); return; }
+    var th = t.closest && t.closest('[data-toggle]'); if (th) { var card = th.parentNode, k = card.dataset.key; OPEN[k] = !OPEN[k]; card.classList.toggle('open', !!OPEN[k]); var ar = th.querySelector('.arrow'); if (ar) ar.textContent = OPEN[k] ? '▾' : '▸'; return; }
+    var q = t.closest && t.closest('[data-q]'); if (q) { QUERY = q.dataset.q; FILTER = 'all'; TAB = 'day'; document.querySelectorAll('.nav-chip').forEach(function (c) { c.classList.toggle('on', c.dataset.tab === 'day'); }); render(); window.scrollTo(0, 0); }
+  });
+
+  function setDate(d) {
+    DATE = d;
+    try { history.replaceState(null, '', '?date=' + d); } catch (e) {}
+    document.getElementById('backLink').href = './?date=' + d;
+    render();
+  }
+
+  fetch('./data/themelib.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (lib) {
+    LIB = lib;
+    var sel = document.getElementById('dateSelect');
+    sel.innerHTML = lib.dates.map(function (d) { return '<option value="' + d + '">' + d + '</option>'; }).join('');
+    var want = qs().date; if (!want || lib.dates.indexOf(want) < 0) want = lib.latest;
+    sel.value = want;
+    sel.addEventListener('change', function () { setDate(sel.value); });
+    setDate(want);
+  }).catch(function (err) {
+    document.getElementById('app').innerHTML = '<div class="empty-state">题材库数据加载失败：' + esc(err.message) + '</div>';
+  });
+})();
+</script>
+</body>
+</html>
