@@ -84,6 +84,19 @@ table.mx th:first-child { z-index: 4; background: var(--bg-card-2); }
 table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
 .empty-state { padding: 30px 10px; text-align: center; color: var(--text-muted); }
 .legend { font-size: 11px; color: var(--text-muted); line-height: 1.8; }
+.sc { display: inline-block; padding: 2px 6px; margin: 2px 4px 2px 0; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-card-2); font-size: 11px; color: var(--text-sub); white-space: nowrap; cursor: pointer; }
+.sc b { color: var(--text-main); font-weight: 600; margin-right: 3px; }
+.sc.role-a { border-color: var(--up-border); background: var(--up-soft); }
+.sc.role-b { border-color: var(--info-border); background: var(--info-soft); }
+.sc.hl { outline: 2px solid #fcd34d; }
+.sc .rb { font-weight: 700; margin: 0 3px; }
+.sc.role-a .rb { color: #fca5a5; } .sc.role-b .rb { color: #7dd3fc; }
+.l1 { margin: 8px 0 2px; font-size: 12px; font-weight: 700; color: var(--text-main); }
+.l2 { margin: 4px 0 0 12px; font-size: 11px; color: var(--text-muted); }
+.l2c { margin-left: 12px; }
+.fcard .th .nm { font-size: 14px; }
+.hitbox { max-height: 300px; overflow: auto; }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 10px 0; }
 @media (max-width: 760px) { .kv { grid-template-columns: repeat(2, minmax(0,1fr)); } .container { padding: 10px 10px 60px; } .th .stat { margin-left: 0; width: 100%; } }
 </style>
 </head>
@@ -104,6 +117,7 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
   </div>
   <nav class="nav-strip">
     <span class="nav-chip on" data-tab="day">当日题材库</span>
+    <span class="nav-chip" data-tab="full">全量题材库</span>
     <span class="nav-chip" data-tab="matrix">题材连续性矩阵</span>
     <span class="nav-chip" data-tab="pool">掉出 / 跟踪 / 红灯</span>
     <span class="nav-chip" data-tab="about">口径与缺口</span>
@@ -361,8 +375,8 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
       '· 重点池 / 观察池 / 退潮池 / 掉出：是数据包按当日强度筛进候选池的结果，不是开盘啦全部题材。<br>' +
       '· 阶段含义：B1 启动（首日或刚起）、B1 首日高潮、B3 分歧、B4 加速高潮、B5 退潮；复盘看板里另有按宪法校准出的 B2 加强。<br></div></div>' +
       '<div class="card"><h3>数据缺口（如实）</h3><div class="legend" style="font-size:12px;">' +
-      '· <b>没有全量题材库</b>：数据包只含当日筛进池的题材（重点4 + 观察5，12-10 起另有掉出清单），开盘啦几百个题材的全貌没有。<br>' +
-      '· <b>没有全成分股</b>：每个题材只保留前排先锋（涨停或涨幅≥7%）与中军（成交额前4）；成分股总数只给个数，名单在写包时被剥离。像半导体设备里的中微、北方华创等未涨停、成交额不够靠前的股，在包里就看不到。<br>' +
+      '· <b>全量题材库（新增）</b>：「全量题材库」页读取开盘啦题材库每日快照（257 个题材、完整成分股与一/二级分支），按需加载；与数据包的进池题材按名称精确→规范化匹配，匹配不上的单列、不硬配。个股的先锋/中军、涨幅、成交额只来自当日数据包，没出现的显示「—」。久未刷新、父子包含度（CONTAIN_HINT）、人工纠偏来自 drift 只读对照，属本地推断，仅供人工核对。快照缺失的日期标「全量快照缺数」。<br>' +
+      '· <b>数据包本身不含全成分股</b>：每个题材只保留前排先锋（涨停或涨幅≥7%）与中军（成交额前4）；完整成分股名单请看「全量题材库」页（来自开盘啦题材库快照，非数据包）。<br>' +
       '· <b>合并后的分支名单有限</b>：被并入的原题材只留名字（并入来源），其各自的成分股和强度没有单独保留。<br>' +
       '· <b>冰点 / 空间 / 纠偏 / 掉出</b>：12-10 之后的 v3.0 包才有；11-27 ~ 12-09 的包没有，页面标「旧包无此项」。<br>' +
       '· <b>数据口径变更</b>：12-10 起题材底盘由「开盘啦题材口径」变成「开盘啦涨停快照口径」，题材名和合并方式会整体变动。<br>' +
@@ -370,19 +384,208 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
       '· 11-27 的包是 12-01 补生成的，不是当晚原包。<br></div></div>';
   }
 
+  /* ================= 全量题材库（开盘啦题材库快照 257 个题材 + 完整成分股） ================= */
+  var FULL = {}, FSTATE = {}, FFILTER = 'all', FQ = '', FOPEN = {}, FSHOW = {}, FPAGE = 60;
+  var FFILTERS = [['all', '全部'], ['zt', '有涨停'], ['stale', '久未刷新>7天'], ['hint', '有父子提示'], ['ovr', '有人工纠偏'], ['nomem', '无成分股明细']];
+
+  function loadFull(d) {
+    if (FSTATE[d]) return;
+    var ix = (LIB.full || {})[d];
+    if (!ix || ix.status !== 'OK') { FSTATE[d] = 'missing'; return; }
+    FSTATE[d] = 'loading';
+    fetch('./data/' + ix.file + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (f) {
+      FULL[d] = prepFull(f, d); FSTATE[d] = 'ok'; if (TAB === 'full' && DATE === d) render();
+    }).catch(function (e) { FSTATE[d] = 'error:' + e.message; if (TAB === 'full' && DATE === d) render(); });
+  }
+
+  function prepFull(f, d) {
+    var day = getDay(d), P = { f: f, byId: {}, poolById: {}, stale: {}, hintsC: {}, hintsP: {}, ovr: {}, stock: {}, pk: {} }, i;
+    f.themes.forEach(function (t) { P.byId[t.id] = t; t.nm = f.names; });
+    // 进池映射（名称精确 → 规范化；匹配不上的不硬配）
+    day.themes.forEach(function (pt) { var m = f.pool_match[pt.theme_name]; if (m && P.byId[m.id]) P.poolById[m.id] = { pt: pt, how: m.how }; });
+    // 个股 → 所属题材/分支（供搜索）
+    f.themes.forEach(function (t) { t.m.forEach(function (r) { (P.stock[r[0]] = P.stock[r[0]] || []).push({ t: t, l1: r[1], l2: r[2] }); }); });
+    // 数据包个股信息：先锋 / 中军、涨幅、成交额
+    day.themes.forEach(function (pt) {
+      (pt.a_leaders || []).forEach(function (a) { (P.pk[a.code] = P.pk[a.code] || []).push({ role: '先锋', theme: pt.theme_name, pct: a.pct, amt: a.amount_yi, extra: (a.limit_days > 0 ? a.limit_days + '板' : '') }); });
+      (pt.b_anchors || []).forEach(function (b) { (P.pk[b.code] = P.pk[b.code] || []).push({ role: '中军', theme: pt.theme_name, pct: b.pct, amt: isNum(b.amount) ? b.amount / 1e8 : null, extra: b.grade || '' }); });
+    });
+    var dr = f.drift;
+    if (dr) {
+      for (var k in dr.stale) P.stale[k] = dr.stale[k];
+      dr.hints.forEach(function (h) { (P.hintsC[h.child_id] = P.hintsC[h.child_id] || []).push(h); (P.hintsP[h.parent_id] = P.hintsP[h.parent_id] || []).push(h); });
+      dr.overrides.forEach(function (o) { (P.ovr[o.theme_id] = P.ovr[o.theme_id] || []).push(o); });
+    }
+    return P;
+  }
+
+  function pkOf(P, code, t) {
+    var a = P.pk[code]; if (!a) return null;
+    for (var i = 0; i < a.length; i++) if (a[i].theme === t.n || (P.poolById[t.id] && P.poolById[t.id].pt.theme_name === a[i].theme)) return a[i];
+    return a[0];
+  }
+  function amtH(x) { return isNum(x) ? '<span class="num">' + x.toFixed(1) + '亿</span>' : '<span class="miss">—</span>'; }
+
+  function fThemeTags(P, t) {
+    var h = '', pp = P.poolById[t.id];
+    if (pp) { h += '<span class="tag tag-info">当日进池</span>' + tierTag(pp.pt.tier) + stageTag(pp.pt.stage); if (pp.how === 'norm') h += '<span class="tag tag-gray">规范化匹配</span>'; }
+    else { h += '<span class="tag tag-gray">未进池</span>'; var tr = traceOn(t.n, DATE); if (tr && tr.k === 'dropped') h += '<span class="tag tag-gray">昨日掉出</span>'; else if (tr && tr.k === 'red') h += '<span class="tag tag-dn">大中军红灯</span>'; else if (tr && tr.k === 'track') h += '<span class="tag tag-gray">前期主线跟踪</span>'; else if (tr && tr.k === 'merged') h += '<span class="tag tag-pur">并入「' + esc(tr.into) + '」</span>'; }
+    var sd = P.stale[t.id]; if (sd != null) h += '<span class="tag tag-warn" title="来自 drift 只读对照：成分股最后同步距今天数，可能陈旧">久未刷新 ' + sd + ' 天</span>';
+    if (P.hintsC[t.id]) h += '<span class="tag tag-pur" title="本地包含度推断（CONTAIN_HINT），非开盘啦原生字段">疑似子题材 ⊂ ' + esc(P.hintsC[t.id][0].parent) + ' ' + Math.round(P.hintsC[t.id][0].ratio * 100) + '%</span>';
+    if (P.hintsP[t.id]) h += '<span class="tag tag-pur" title="本地包含度推断（CONTAIN_HINT），非开盘啦原生字段">疑似父题材 · 含 ' + P.hintsP[t.id].length + ' 个子题材</span>';
+    if (P.ovr[t.id]) h += '<span class="tag tag-warn" title="本地人工纠偏白名单（kpl_theme_overrides.json）">人工纠偏 ' + P.ovr[t.id].length + '</span>';
+    if (!t.m.length) h += '<span class="tag tag-gray">无成分股明细</span>';
+    return h;
+  }
+
+  function memberHtml(P, t, hit) {
+    var groups = {}, l1s = [], inMem = {};
+    t.m.forEach(function (r) { inMem[r[0]] = 1; var a = r[1] || '（未分类）', b = r[2] || '（直属）'; if (!groups[a]) { groups[a] = { n: 0, sub: {} }; l1s.push(a); } groups[a].n++; (groups[a].sub[b] = groups[a].sub[b] || []).push(r[0]); });
+    l1s.sort(function (x, y) { return groups[y].n - groups[x].n; });
+    var h = '';
+    l1s.forEach(function (a) {
+      var g = groups[a], subs = Object.keys(g.sub).sort(function (x, y) { return g.sub[y].length - g.sub[x].length; });
+      h += '<div class="l1">一级 · ' + esc(a) + ' <span class="muted">(' + g.n + ')</span></div>';
+      subs.forEach(function (b) {
+        var codes = g.sub[b].slice().sort(function (x, y) { var px = pkOf(P, x, t) ? 0 : 1, py = pkOf(P, y, t) ? 0 : 1; return px - py || (x < y ? -1 : 1); });
+        h += '<div class="l2">二级 · ' + esc(b) + ' <span class="muted">(' + codes.length + ')</span></div><div class="l2c">';
+        codes.forEach(function (c) {
+          var pk = pkOf(P, c, t), cls = 'sc' + (pk ? (pk.role === '先锋' ? ' role-a' : ' role-b') : '') + (hit && hit[c] ? ' hl' : '');
+          h += '<span class="' + cls + '" data-fq="' + c + '" title="点击搜索该股的全部题材归属"><b class="num">' + c + '</b>' + esc(P.f.names[c] || '');
+          if (pk) h += '<span class="rb">' + pk.role + (pk.theme !== t.n && !(P.poolById[t.id] && P.poolById[t.id].pt.theme_name === pk.theme) ? '·' + esc(pk.theme) : '') + (pk.extra ? ' ' + esc(pk.extra) : '') + '</span>' + pctH(pk.pct) + ' ' + amtH(pk.amt);
+          else h += ' <span class="miss">—</span>';
+          h += '</span>';
+        });
+        h += '</div>';
+      });
+    });
+    // 数据包里的先锋/中军，若不在该题材的快照成分里 → 提示人工核对
+    var pp = P.poolById[t.id], miss = [];
+    if (pp) (pp.pt.a_leaders || []).concat(pp.pt.b_anchors || []).forEach(function (x) { if (!inMem[x.code]) miss.push(x.code + ' ' + (x.name || '')); });
+    if (miss.length) h += '<div class="notice" style="margin-top:8px">数据包列为该题材先锋/中军、但快照成分里没有的票：' + esc(miss.join('、')) + '（口径差异，请人工核对归类）</div>';
+    return h;
+  }
+
+  function fThemeBody(P, t, hit) {
+    var h = '', pp = P.poolById[t.id];
+    h += '<div class="legend" style="margin-bottom:6px">开盘啦原字段：层级 ' + val(t.cl) + ' · 参与数 com_num ' + val(t.cc) + ' · good_num ' + val(t.gn) + ' · 成分股数 ' + val(t.st) + ' · 涨停数 ' + val(t.zt) + ' · 最后同步 ' + val((t.ls || '').replace('T', ' ').slice(0, 16)) + '</div>';
+    if (pp) {
+      var p = pp.pt;
+      h += '<div class="kv"><div><div class="k">数据包阶段</div><div class="v">' + stageTag(p.stage) + '</div></div><div><div class="k">涨停 / 强势</div><div class="v">' + val(p.zt_count) + ' / ' + val(p.strong_count) + '</div></div><div><div class="k">B 均涨幅</div><div class="v">' + pctH(p.b_avg_pct) + '</div></div><div><div class="k">入池天数</div><div class="v">' + val(p.in_pool_days) + '</div></div></div>';
+      if (p.stage_reason) h += '<div class="thsub">' + esc(p.stage_reason) + '</div>';
+    }
+    var dr = P.f.drift, lines = [];
+    (P.hintsC[t.id] || []).forEach(function (x) { lines.push('疑似子题材：成分股 ' + Math.round(x.ratio * 100) + '% 落在「' + x.parent + '」内（子 ' + x.cs + ' / 父 ' + x.ps + '）'); });
+    (P.hintsP[t.id] || []).forEach(function (x) { lines.push('疑似父题材：「' + x.child + '」有 ' + Math.round(x.ratio * 100) + '% 落在本题材内（子 ' + x.cs + ' / 父 ' + x.ps + '）'); });
+    (P.ovr[t.id] || []).forEach(function (o) { lines.push('人工纠偏：' + o.code + ' ' + o.name + ' 被本地白名单强制归入本题材（开盘啦' + (o.in_kpl ? '已收录' : '尚未收录') + '）'); });
+    if (P.stale[t.id] != null) lines.push('成分股最后同步已过 ' + P.stale[t.id] + ' 天（距 drift 生成日），成分可能陈旧');
+    if (lines.length) h += '<div class="notice info">只读对照（' + (dr ? 'drift ' + esc(dr.date) : '') + '）· 以下为<b>本地推断 / 只读参考</b>，非开盘啦原生字段，不作交易依据：<br>' + lines.map(esc).join('<br>') + '</div>';
+    h += '<div class="sec-t">近 ' + LIB.dates.length + ' 日连续性（数据包口径）</div>' + traceHtml(t.n);
+    h += '<div class="sec-t">完整成分股 · 一级分支 → 二级分支（' + t.m.length + ' 只）</div>';
+    h += t.m.length ? memberHtml(P, t, hit) : '<div class="empty-state">快照里该题材没有成分股明细（开盘啦主题库未同步）</div>';
+    return h;
+  }
+
+  function fmatch(P, t, q, hitCodes) {
+    if (!q) return true;
+    if (t.n.toLowerCase().indexOf(q) >= 0) return true;
+    for (var i = 0; i < t.m.length; i++) if (hitCodes[t.m[i][0]]) return true;
+    if (t.br == null) { var o = {}; t.m.forEach(function (r) { if (r[1]) o[r[1]] = 1; if (r[2]) o[r[2]] = 1; }); t.br = Object.keys(o).join('|').toLowerCase(); }
+    return t.br.indexOf(q) >= 0;
+  }
+  function ffilter(P, t) {
+    switch (FFILTER) {
+      case 'zt': return isNum(t.zt) && t.zt > 0;
+      case 'stale': return P.stale[t.id] != null;
+      case 'hint': return !!(P.hintsC[t.id] || P.hintsP[t.id]);
+      case 'ovr': return !!P.ovr[t.id];
+      case 'nomem': return !t.m.length;
+      default: return true;
+    }
+  }
+
+  function fThemeCard(P, t, hit, autoOpen) {
+    var key = 'f' + t.id, open = (FOPEN[key] != null ? FOPEN[key] : autoOpen);
+    var h = '<div class="card fcard' + (open ? ' open' : '') + '" data-key="' + key + '" style="margin-bottom:6px"><div class="th" data-ft="' + key + '"><span class="arrow">' + (open ? '▾' : '▸') + '</span><span class="nm">' + esc(t.n) + '</span>' + fThemeTags(P, t) + '<span class="stat"><span>成分股 <b class="num">' + val(t.st) + '</b></span><span>涨停 <b class="num">' + val(t.zt) + '</b></span></span></div>';
+    h += '<div class="tbody" id="fb_' + t.id + '">' + (open ? fThemeBody(P, t, hit) : '') + '</div></div>';
+    return h;
+  }
+
+  function renderFull() {
+    var d = DATE, ix = (LIB.full || {})[d];
+    loadFull(d);
+    var st = FSTATE[d];
+    if (!ix) return '<div class="card"><div class="notice">⚠ <b>全量快照缺数</b>：' + esc(d) + ' 没有挂接开盘啦全量题材快照，只能看「当日题材库」页里的数据包题材。</div></div>';
+    if (ix.status !== 'OK') return '<div class="card"><div class="notice">⚠ <b>全量快照缺数</b>：' + esc(d) + ' 取快照失败（' + esc(ix.reason || '未知') + '），回退为只展示数据包题材。</div></div>';
+    if (st === 'loading' || !FULL[d]) return st && st.indexOf('error') === 0 ? '<div class="empty-state">全量题材数据加载失败：' + esc(st) + '</div>' : '<div class="empty-state">正在加载全量题材库（约 0.6MB，仅本页按需加载）...</div>';
+    var P = FULL[d], f = P.f, c = f.counts, q = FQ.toLowerCase(), h = '';
+    // 搜索命中的个股
+    var hitCodes = {}, hitList = [];
+    if (q) { Object.keys(P.stock).forEach(function (code) { var nm = (f.names[code] || '').toLowerCase(); if (code.indexOf(q) >= 0 || nm.indexOf(q) >= 0) { hitCodes[code] = 1; hitList.push(code); } }); hitList.sort(); }
+    var pool = [], others = [];
+    f.themes.forEach(function (t) { if (!fmatch(P, t, q, hitCodes) || !ffilter(P, t)) return; (P.poolById[t.id] ? pool : others).push(t); });
+    var ord = { focus: 0, watch: 1, ebb: 2 };
+    pool.sort(function (a, b) { var A = P.poolById[a.id].pt, B = P.poolById[b.id].pt; return (ord[A.tier] - ord[B.tier]) || ((B.zt_count || 0) - (A.zt_count || 0)); });
+    others.sort(function (a, b) { return ((b.zt || 0) - (a.zt || 0)) || ((b.st || 0) - (a.st || 0)); });
+    var nMatchedN = Object.keys(P.poolById).length, nExact = 0, nNorm = 0;
+    for (var k in P.poolById) { if (P.poolById[k].how === 'norm') nNorm++; else nExact++; }
+    h += '<div class="card banner"><div class="row"><b>开盘啦题材库全量快照</b> · 题材 <b>' + c.themes + '</b>（有成分股明细 <b>' + c.themes_with_members + '</b>）· 成分股映射 <b>' + c.stock_rows + '</b> 条 · 个股 <b>' + c.stocks + '</b> 只 · 快照 <span class="num">' + esc(f.snapshot_date) + '</span> <span class="tag tag-gray">' + esc(f.kind) + '</span>' + (f.source_fallback ? '<span class="tag tag-warn">回退目录</span>' : '') + (f.snapshot_date !== f.date ? '<span class="tag tag-warn">快照日≠本页日期</span>' : '') + ' · 生成 <span class="num">' + esc((f.generated_at || '').replace('T', ' ').slice(0, 16)) + '</span></div>';
+    h += '<div class="row">当日进池匹配：数据包 <b>' + getDay(d).themes.length + '</b> 个进池题材中，快照命中 <b>' + nMatchedN + '</b> 个（名称精确 ' + nExact + ' · 规范化 ' + nNorm + '），未命中 <b>' + f.pool_unmatched.length + '</b> 个（不硬配）。</div>';
+    if (f.drift) h += '<div class="row muted">只读对照 drift：' + esc(f.drift.date) + ' ' + esc((f.drift.generated_at || '').slice(11, 16)) + ' · 久未刷新 ' + Object.keys(P.stale).length + ' 个 · 父子提示 ' + f.drift.hints.length + ' 条 · 人工纠偏 ' + f.drift.overrides.length + ' 条 · 差异：新增题材 ' + val(f.drift.summary && f.drift.summary.theme_added) + ' / 消失 ' + val(f.drift.summary && f.drift.summary.theme_removed) + ' / 改名 ' + val(f.drift.summary && f.drift.summary.theme_renamed) + '。<b>父子关系与包含度为本地推断（CONTAIN_HINT），非开盘啦原生字段。</b></div>';
+    else h += '<div class="row"><span class="tag tag-warn">drift 缺数</span> 没取到差异对照，不显示久未刷新与父子提示。</div>';
+    h += '</div>';
+    if (f.pool_unmatched.length) {
+      h += '<div class="card"><h3>⚠ 数据包题材未在快照中找到（' + f.pool_unmatched.length + '）</h3><div class="legend">不做硬配，请人工核对：</div><div class="chips">' + f.pool_unmatched.map(function (u) { return '<span class="tag tag-warn">' + esc(u.name) + ' · ' + esc(u.why) + '</span>'; }).join('') + '</div></div>';
+    }
+    h += '<div class="filters"><input class="search" id="fq" placeholder="搜题材名 / 分支名 / 个股代码 / 个股名称（搜个股会列出它的全部题材与分支）" value="' + esc(FQ) + '" />' + FFILTERS.map(function (x) { return '<span class="fchip ffchip' + (FFILTER === x[0] ? ' on' : '') + '" data-ff="' + x[0] + '">' + x[1] + '</span>'; }).join('') + '</div>';
+    if (q && hitList.length) {
+      h += '<div class="card"><h3>个股命中 ' + hitList.length + ' 只 · 所属题材与分支</h3><div class="hitbox tbl-wrap"><table class="t"><tr><th>个股</th><th>题材</th><th>一级分支</th><th>二级分支</th><th>状态</th><th>当日数据包</th></tr>';
+      var rows = 0;
+      hitList.slice(0, 12).forEach(function (code) {
+        P.stock[code].forEach(function (x) {
+          if (rows++ > 400) return; var pp = P.poolById[x.t.id], pk = pkOf(P, code, x.t);
+          h += '<tr><td><b class="num">' + code + '</b> ' + esc(f.names[code] || '') + '</td><td><a href="#" data-fq="' + esc(x.t.n) + '">' + esc(x.t.n) + '</a></td><td>' + esc(x.l1 || '（未分类）') + '</td><td>' + esc(x.l2 || '（直属）') + '</td><td>' + (pp ? '<span class="tag tag-info">进池·' + esc(TIER[pp.pt.tier][0]) + '</span>' : '<span class="tag tag-gray">未进池</span>') + '</td><td>' + (pk ? pk.role + ' ' + pctH(pk.pct) + ' ' + amtH(pk.amt) : '<span class="miss">—</span>') + '</td></tr>';
+        });
+      });
+      h += '</table></div>' + (hitList.length > 12 ? '<div class="legend">命中较多，仅列前 12 只；请把关键词写得更精确。</div>' : '') + '</div>';
+    } else if (q && !pool.length && !others.length) h += '<div class="empty-state">没有匹配「' + esc(FQ) + '」的题材或个股</div>';
+    var auto = (q && (pool.length + others.length) <= 6);
+    var hit = hitCodes;
+    h += '<div class="sec-t">当日进池题材（' + pool.length + '）</div>';
+    h += pool.length ? pool.map(function (t) { return fThemeCard(P, t, hit, auto); }).join('') : '<div class="legend">（无）</div>';
+    var show = FSHOW[d] || FPAGE, list = others.slice(0, show);
+    h += '<div class="sec-t" style="margin-top:14px">未进池题材（' + others.length + '）· 按开盘啦涨停数、成分股数排序</div>';
+    h += list.map(function (t) { return fThemeCard(P, t, hit, auto); }).join('');
+    if (others.length > show) h += '<div class="pager"><span class="btn" data-more="1">再显示 ' + Math.min(FPAGE, others.length - show) + ' 个（剩余 ' + (others.length - show) + '）</span><span class="btn" data-all="1">全部展开列表</span></div>';
+    return h;
+  }
+
+  function OPEN_F_TOGGLE(card, key, P, tid) {
+    var open = !card.classList.contains('open'); FOPEN[key] = open; card.classList.toggle('open', open);
+    var ar = card.querySelector('.arrow'); if (ar) ar.textContent = open ? '▾' : '▸';
+    var body = card.querySelector('.tbody');
+    if (open && body && !body.innerHTML && P) { var t = P.byId[tid]; if (t) { var hit = {}; if (FQ) { var q = FQ.toLowerCase(); t.m.forEach(function (r) { if (r[0].indexOf(q) >= 0 || (P.f.names[r[0]] || '').toLowerCase().indexOf(q) >= 0) hit[r[0]] = 1; }); } body.innerHTML = fThemeBody(P, t, hit); } }
+  }
+
   function render() {
     if (!LIB || !DATE) return;
     var app = document.getElementById('app'), h = '';
-    if (TAB === 'day') h = renderDay(); else if (TAB === 'matrix') h = renderMatrix(); else if (TAB === 'pool') h = renderPool(); else h = renderAbout();
+    if (TAB === 'day') h = renderDay(); else if (TAB === 'full') h = renderFull(); else if (TAB === 'matrix') h = renderMatrix(); else if (TAB === 'pool') h = renderPool(); else h = renderAbout();
     app.innerHTML = h;
     var day = getDay(DATE);
     document.getElementById('metaSub').textContent = DATE + ' · ' + (day.source_cn || '') + ' · 题材 ' + day.themes.length + ' 个 · 已存 ' + LIB.dates.length + ' 个交易日';
+    var fq = document.getElementById('fq'); if (fq) { fq.addEventListener('input', function () { var pos = fq.selectionStart; FQ = fq.value.trim(); FSHOW[DATE] = 0; render(); var f2n = document.getElementById('fq'); f2n.focus(); try { f2n.setSelectionRange(pos, pos); } catch (e) {} }); }
     var q = document.getElementById('q'); if (q) { q.addEventListener('input', function () { var pos = q.selectionStart; QUERY = q.value.trim(); render(); var q2 = document.getElementById('q'); q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (e) {} }); }
   }
 
   document.addEventListener('click', function (e) {
     var t = e.target;
     var chip = t.closest && t.closest('.nav-chip'); if (chip && chip.dataset.tab) { TAB = chip.dataset.tab; document.querySelectorAll('.nav-chip').forEach(function (c) { c.classList.toggle('on', c === chip); }); render(); window.scrollTo(0, 0); return; }
+    var ff = t.closest && t.closest('[data-ff]'); if (ff) { FFILTER = ff.dataset.ff; FSHOW[DATE] = 0; render(); return; }
+    var fqn = t.closest && t.closest('[data-fq]'); if (fqn) { e.preventDefault(); FQ = fqn.dataset.fq; FSHOW[DATE] = 0; TAB = 'full'; document.querySelectorAll('.nav-chip').forEach(function (c) { c.classList.toggle('on', c.dataset.tab === 'full'); }); render(); window.scrollTo(0, 0); return; }
+    var mo = t.closest && t.closest('[data-more]'); if (mo) { FSHOW[DATE] = (FSHOW[DATE] || FPAGE) + FPAGE; render(); return; }
+    var al = t.closest && t.closest('[data-all]'); if (al) { FSHOW[DATE] = 99999; render(); return; }
+    var ft = t.closest && t.closest('[data-ft]'); if (ft) { var fc = ft.parentNode, fk = fc.dataset.key, P = FULL[DATE], tid = fk.slice(1); OPEN_F_TOGGLE(fc, fk, P, tid); return; }
     var f = t.closest && t.closest('.fchip'); if (f) { FILTER = f.dataset.f; render(); return; }
     var th = t.closest && t.closest('[data-toggle]'); if (th) { var card = th.parentNode, k = card.dataset.key; OPEN[k] = !OPEN[k]; card.classList.toggle('open', !!OPEN[k]); var ar = th.querySelector('.arrow'); if (ar) ar.textContent = OPEN[k] ? '▾' : '▸'; return; }
     var q = t.closest && t.closest('[data-q]'); if (q) { QUERY = q.dataset.q; FILTER = 'all'; TAB = 'day'; document.querySelectorAll('.nav-chip').forEach(function (c) { c.classList.toggle('on', c.dataset.tab === 'day'); }); render(); window.scrollTo(0, 0); }
