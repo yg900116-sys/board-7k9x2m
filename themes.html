@@ -656,12 +656,12 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
     l2: '二级分支归属（二级分支挂在哪个一级分支下）',
     stock_branch: '个股分支归属（个股在题材内的一二级分支）',
     theme_other: '题材其他纠错（改名 / 合并 / 拆分等）',
-    add_pool: '加入备选池（加入看板「当日备选观察」）'
+    add_pool: '加入备选库（把这个题材加入备选库）'
   };
-  /* 看板池状态（2026-12-15 追加「加入备选池」）：只读拉取同日看板 data/dashboard_YYYYMMDD.json，用来写「当前所在池」。
+  /* 看板池状态（2026-12-15 追加「加入备选库」，21:43 用户澄清对象为题材、目标为备选库）：只读拉取同日看板 data/dashboard_YYYYMMDD.json，用来写「当前所在池」。
      题材库数据包 themelib.json 不含因个股纠错新建的板块，故优先用看板口径；看板取不到时退回题材库数据包口径并注明。 */
   var BD = {};
-  var BD_CN = { focus: '当日重点', watch: '当日备选观察（备选池）', ebb: '退潮池', dropped: '已剔除（掉出）', prev: '前期重点跟踪' };
+  var BD_CN = { focus: '当日重点', watch: '当日备选观察', ebb: '退潮池', dropped: '已剔除（掉出）', prev: '前期重点跟踪' };
   function bdLoad(d) {
     if (!d || BD[d]) return;
     BD[d] = { st: 'loading', map: {} };
@@ -689,7 +689,7 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
     var src = '（按题材库数据包口径，看板池状态未取到）';
     if (!tr) return '未进池' + src;
     if (tr.k === 'focus') return '当日重点' + src;
-    if (tr.k === 'watch') return '观察池（看板称「备选观察」）' + src;
+    if (tr.k === 'watch') return '观察池' + src;
     if (tr.k === 'ebb') return '退潮池' + src;
     if (tr.k === 'dropped') return '已掉出' + src;
     if (tr.k === 'merged') return '未单独进池，数据包中被并入「' + tr.into + '」' + src;
@@ -774,11 +774,16 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
       orig: c.orig || '', newParent: g('tfParent'), newL1: g('tfL1'), newL2: g('tfL2'), scope: document.getElementById('tfScope').value, reason: g('tfReason') };
     e.key = c.free ? ('free|' + e.type + '|' + e.objTheme + '|' + e.obj) : c.key;
     if (e.type === 'add_pool') {
-      // 加入备选池单独存键，避免覆盖同一对象的母子归属纠错
+      // 加入备选库单独存键，避免覆盖同一对象的母子归属纠错
       if (!c.free) e.key = 'pool|' + c.key;
       e.poolNow = tfPoolNow(tfPoolName(e, c));
     }
     return e;
+  }
+  function tfLibObjText(e) {
+    // 自由填写的「加入备选库」：对象按题材写
+    if (e.kind === 'free' || (!e.kind && e.type === 'add_pool')) return '题材「' + (e.obj || e.objTheme || '（未填）') + '」' + (e.obj && e.objTheme && e.obj !== e.objTheme ? '（所在题材「' + e.objTheme + '」）' : '');
+    return tfObjText(e);
   }
   function tfObjText(e) {
     if (e.kind === 'child' || e.kind === 'daytheme') return '题材「' + e.obj + '」';
@@ -798,8 +803,8 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
   }
   function tfLine(e) {
     if (e.type === 'add_pool') {
-      return '【题材库纠错】' + (e.date || '') + '｜类型：加入备选池｜对象：' + tfObjText(e) +
-        '｜当前所在池：' + (e.poolNow || '（未记录）') + '｜目标：备选池（看板「当日备选观察」）｜范围：' + (e.scope || '（未选）') + '｜原因：' + (e.reason || '（未填）');
+      return '【题材库纠错】' + (e.date || '') + '｜类型：加入备选库｜对象：' + tfLibObjText(e) +
+        '｜当前状态：' + (e.poolNow || '（未记录）') + '｜目标：备选库｜范围：' + (e.scope || '（未选）') + '｜原因：' + (e.reason || '（未填）');
     }
     return '【题材库纠错】' + (e.date || '') + '｜类型：' + (TF_TYPES[e.type] || e.type) + '｜对象：' + tfObjText(e) +
       '｜原归属：' + (e.orig || '（未记录）') + '｜改为：' + tfNewText(e) + '｜范围：' + (e.scope || '（未选）') + '｜原因：' + (e.reason || '（未填）');
@@ -811,7 +816,7 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
     document.getElementById('tfAttrWrap').style.display = pool ? 'none' : '';
     document.getElementById('tfPoolNote').style.display = pool ? '' : 'none';
     var ob = document.getElementById('tfOrig');
-    if (pool && tfCtx && (tfCtx.poolable || tfCtx.free)) ob.textContent = tfOrigBase + '\n当前所在池：' + (e.poolNow || tfPoolNow(tfPoolName(e, tfCtx)));
+    if (pool && tfCtx && (tfCtx.poolable || tfCtx.free)) ob.textContent = tfOrigBase + '\n当前状态：' + (e.poolNow || tfPoolNow(tfPoolName(e, tfCtx)));
     else if (tfOrigBase) ob.textContent = tfOrigBase;
     document.getElementById('tfOut').value = tfLine(e);
   }
@@ -830,13 +835,13 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
   }
   function tfAllText() {
     var lines = ['【题材库纠错·批量】共 ' + tfQueue.length + ' 条'];
-    tfQueue.forEach(function (x) { lines.push(x.text || tfLine(x)); });
+    tfQueue.forEach(function (x) { lines.push(tfLine(x)); });
     return lines.join('\n');
   }
   function tfRenderList() {
     var box = document.getElementById('tfQList');
     if (!tfQueue.length) { box.innerHTML = '<div class="tf-sub">清单为空。在题材、分支或个股旁点「纠错」即可加入。</div>'; return; }
-    box.innerHTML = tfQueue.map(function (x, i) { return '<div class="tf-item"><div class="tf-txt">' + esc(x.text || tfLine(x)) + '</div><button type="button" data-tfdel="' + i + '">删除</button></div>'; }).join('');
+    box.innerHTML = tfQueue.map(function (x, i) { return '<div class="tf-item"><div class="tf-txt">' + esc(tfLine(x)) + '</div><button type="button" data-tfdel="' + i + '">删除</button></div>'; }).join('');
   }
   function tfOpenQueue() { tfLoad(); tfBadge(); tfRenderList(); document.getElementById('tfFallbackWrap').style.display = 'none'; document.getElementById('tfMask').classList.add('open'); var s = document.getElementById('tfQueue'); s.classList.add('open'); s.setAttribute('aria-hidden', 'false'); }
   function tfCloseQueue() { document.getElementById('tfMask').classList.remove('open'); var s = document.getElementById('tfQueue'); s.classList.remove('open'); s.setAttribute('aria-hidden', 'true'); }
@@ -954,7 +959,7 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
       <label for="tfObjTheme">对象所在题材（可手填）</label>
       <input id="tfObjTheme" list="tfThemeList" autocomplete="off">
     </div>
-    <div class="tf-orig" id="tfPoolNote" style="display:none;margin-top:8px">目标固定为：<b>备选池</b>（复盘看板上的「当日备选观察」）。本页只把这条纠错收进清单，不会直接改备选池；复制发给复盘助手后由人工落盘。</div>
+    <div class="tf-orig" id="tfPoolNote" style="display:none;margin-top:8px">目标固定为：<b>备选库</b>（把这个题材加入备选库）。本页只把这条纠错收进清单，不会直接改任何库或池；复制发给复盘助手后由人工落盘。</div>
     <div id="tfAttrWrap">
     <label for="tfParent">改为：挂到哪个母题材 / 题材下面（可从列表选，也可手填）</label>
     <input id="tfParent" list="tfThemeList" autocomplete="off" placeholder="例如：人形机器人；若应独立成题材，可填「独立成题材」">
