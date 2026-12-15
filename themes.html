@@ -648,15 +648,57 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
      沿用个股纠错交互：页面上填写 → 确认加入清单（浏览器本地保存）→ 一次性「复制全部」发给复盘助手落盘。
      公开静态页，不写回服务器。清单单独存键 themelib_fix_queue_v1，避免被复盘看板的个股清单（board_fix_queue_v1）覆盖。 */
   var TF_KEY = 'themelib_fix_queue_v1';
-  var tfQueue = [], tfStorageOk = true, tfCtx = null, tfToastTimer = null;
+  var tfQueue = [], tfStorageOk = true, tfCtx = null, tfToastTimer = null, tfOrigBase = '';
   var TF_TYPES = {
     child_parent: '子题材归属（某个题材挂在哪个母题材下）',
     merged: '合并来源归属（被并入的题材挂在哪个题材下）',
     l1: '一级分支归属',
     l2: '二级分支归属（二级分支挂在哪个一级分支下）',
     stock_branch: '个股分支归属（个股在题材内的一二级分支）',
-    theme_other: '题材其他纠错（改名 / 合并 / 拆分等）'
+    theme_other: '题材其他纠错（改名 / 合并 / 拆分等）',
+    add_pool: '加入备选池（加入看板「当日备选观察」）'
   };
+  /* 看板池状态（2026-12-15 追加「加入备选池」）：只读拉取同日看板 data/dashboard_YYYYMMDD.json，用来写「当前所在池」。
+     题材库数据包 themelib.json 不含因个股纠错新建的板块，故优先用看板口径；看板取不到时退回题材库数据包口径并注明。 */
+  var BD = {};
+  var BD_CN = { focus: '当日重点', watch: '当日备选观察（备选池）', ebb: '退潮池', dropped: '已剔除（掉出）', prev: '前期重点跟踪' };
+  function bdLoad(d) {
+    if (!d || BD[d]) return;
+    BD[d] = { st: 'loading', map: {} };
+    fetch('./data/dashboard_' + d.replace(/-/g, '') + '.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) {
+      var sec = j.sectors || {}, map = {}, nm = function (x) { return x.theme_name || x.name; };
+      ['focus', 'watch', 'ebb'].forEach(function (k) { (sec[k] || []).forEach(function (x) { var n = nm(x); if (n) map[n] = k; (x.merged_siblings || []).forEach(function (y) { if (y && !map[y]) map[y] = 'merged:' + n + ':' + k; }); }); });
+      (sec.dropped || []).forEach(function (x) { var n = nm(x); if (n && !map[n]) map[n] = 'dropped'; });
+      (sec.previous_focus || []).forEach(function (x) { var n = nm(x); if (n && !map[n]) map[n] = 'prev'; });
+      BD[d] = { st: 'ok', map: map };
+    }).catch(function () { BD[d] = { st: 'miss', map: {} }; }).then(function () {
+      if (tfCtx && document.getElementById('tfSheet').classList.contains('open')) tfRefresh();
+    });
+  }
+  function tfPoolNow(name) {
+    if (!name) return '（未填对象）';
+    var b = BD[DATE], tr;
+    if (b && b.st === 'ok') {
+      var v = b.map[name];
+      if (!v) return '未进池（看板当日池无此题材）';
+      if (v.indexOf('merged:') === 0) { var a = v.split(':'); return '未单独进池，看板中被并入「' + a[1] + '」（' + (BD_CN[a[2]] || a[2]) + '）'; }
+      return BD_CN[v] || v;
+    }
+    if (b && b.st === 'loading') return '看板池状态读取中…';
+    try { tr = traceOn(name, DATE); } catch (e) { tr = null; }
+    var src = '（按题材库数据包口径，看板池状态未取到）';
+    if (!tr) return '未进池' + src;
+    if (tr.k === 'focus') return '当日重点' + src;
+    if (tr.k === 'watch') return '观察池（看板称「备选观察」）' + src;
+    if (tr.k === 'ebb') return '退潮池' + src;
+    if (tr.k === 'dropped') return '已掉出' + src;
+    if (tr.k === 'merged') return '未单独进池，数据包中被并入「' + tr.into + '」' + src;
+    return '未进池' + src;
+  }
+  function tfPoolName(e, c) {
+    if (c && c.free) return e.obj || e.objTheme || '';
+    return e.obj || '';
+  }
   function tfLoad() {
     try { var raw = window.localStorage.getItem(TF_KEY); var a = raw ? JSON.parse(raw) : []; tfQueue = (Array.isArray(a) ? a : []).filter(function (x) { return x && x.key && x.text; }); tfStorageOk = true; }
     catch (e) { tfStorageOk = false; }
@@ -692,15 +734,19 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
   function tfDayTheme(name) { var day = getDay(DATE); for (var i = 0; i < day.themes.length; i++) if (day.themes[i].theme_name === name) return day.themes[i]; return null; }
 
   function tfBtn(attrs, key, label, mini) {
-    var q = !!tfFind(key);
+    var q = !!(tfFind(key) || tfFind('pool|' + key));
     return '<button type="button" class="tf-btn' + (mini ? ' tf-mini' : '') + (q ? ' is-queued' : '') + '" data-tf=\'' + esc(JSON.stringify(attrs)) + '\' data-tfkey="' + esc(key) + '">' + (q ? (label || '纠错') + '✓' : (label || '纠错')) + '</button>';
   }
 
   function tfOpen(ctx) {
     tfCtx = ctx;
     var old = tfFind(ctx.key);
+    if (!old && ctx.poolable) { old = tfFind('pool|' + ctx.key); }
+    if (ctx.free && !old) { old = null; }
+    bdLoad(DATE);
     document.getElementById('tfTitle').textContent = '题材库纠错 · ' + ctx.title;
     document.getElementById('tfOrig').textContent = '复盘日：' + DATE + '\n对象：' + ctx.objText + '\n原归属：' + ctx.orig;
+    tfOrigBase = document.getElementById('tfOrig').textContent;
     var sel = document.getElementById('tfType');
     sel.innerHTML = ctx.types.map(function (k) { return '<option value="' + k + '">' + esc(TF_TYPES[k]) + '</option>'; }).join('');
     sel.value = (old && ctx.types.indexOf(old.type) >= 0) ? old.type : ctx.types[0];
@@ -727,6 +773,11 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
       objTheme: c.free ? g('tfObjTheme') : (c.theme || ''), l1: c.l1 || '', l2: c.l2 || '', code: c.code || '', name: c.name || '',
       orig: c.orig || '', newParent: g('tfParent'), newL1: g('tfL1'), newL2: g('tfL2'), scope: document.getElementById('tfScope').value, reason: g('tfReason') };
     e.key = c.free ? ('free|' + e.type + '|' + e.objTheme + '|' + e.obj) : c.key;
+    if (e.type === 'add_pool') {
+      // 加入备选池单独存键，避免覆盖同一对象的母子归属纠错
+      if (!c.free) e.key = 'pool|' + c.key;
+      e.poolNow = tfPoolNow(tfPoolName(e, c));
+    }
     return e;
   }
   function tfObjText(e) {
@@ -746,18 +797,29 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
     return p.length ? p.join(' / ') : '（未填）';
   }
   function tfLine(e) {
+    if (e.type === 'add_pool') {
+      return '【题材库纠错】' + (e.date || '') + '｜类型：加入备选池｜对象：' + tfObjText(e) +
+        '｜当前所在池：' + (e.poolNow || '（未记录）') + '｜目标：备选池（看板「当日备选观察」）｜范围：' + (e.scope || '（未选）') + '｜原因：' + (e.reason || '（未填）');
+    }
     return '【题材库纠错】' + (e.date || '') + '｜类型：' + (TF_TYPES[e.type] || e.type) + '｜对象：' + tfObjText(e) +
       '｜原归属：' + (e.orig || '（未记录）') + '｜改为：' + tfNewText(e) + '｜范围：' + (e.scope || '（未选）') + '｜原因：' + (e.reason || '（未填）');
   }
   function tfRefresh() {
     var e = tfEntry();
     document.getElementById('tfL1List').innerHTML = tfL1Names(e.newParent).map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('');
+    var pool = e.type === 'add_pool';
+    document.getElementById('tfAttrWrap').style.display = pool ? 'none' : '';
+    document.getElementById('tfPoolNote').style.display = pool ? '' : 'none';
+    var ob = document.getElementById('tfOrig');
+    if (pool && tfCtx && (tfCtx.poolable || tfCtx.free)) ob.textContent = tfOrigBase + '\n当前所在池：' + (e.poolNow || tfPoolNow(tfPoolName(e, tfCtx)));
+    else if (tfOrigBase) ob.textContent = tfOrigBase;
     document.getElementById('tfOut').value = tfLine(e);
   }
   function tfConfirm() {
     var e = tfEntry();
     if (!e.obj && !e.objTheme) { tfToast('请先填写对象'); return; }
-    if (!e.newParent && !e.newL1 && !e.newL2) { tfToast('请填写「改为」的母题材或分支'); return; }
+    if (e.type !== 'add_pool' && !e.newParent && !e.newL1 && !e.newL2) { tfToast('请填写「改为」的母题材或分支'); return; }
+    if (e.type === 'add_pool' && /^看板池状态读取中/.test(e.poolNow || '')) { tfToast('看板池状态还在读取，请稍等一秒再确认'); return; }
     if (!e.scope) { tfToast('请选择范围：仅当日 或 长期生效'); return; }
     e.text = tfLine(e);
     var i, rep = false;
@@ -790,20 +852,20 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
   function tfFromBtn(b) {
     var a; try { a = JSON.parse(b.getAttribute('data-tf')); } catch (e) { return; }
     var ctx = { kind: a.k, key: b.getAttribute('data-tfkey') }, t, dt;
-    if (a.k === 'free') { ctx.free = true; ctx.title = '自由填写'; ctx.objText = '（自行填写）'; ctx.orig = '（自行在原因里说明，或留空）'; ctx.types = ['child_parent', 'l1', 'l2', 'stock_branch', 'merged', 'theme_other']; }
+    if (a.k === 'free') { ctx.free = true; ctx.title = '自由填写'; ctx.objText = '（自行填写）'; ctx.orig = '（自行在原因里说明，或留空）'; ctx.types = ['child_parent', 'l1', 'l2', 'stock_branch', 'merged', 'theme_other', 'add_pool']; ctx.poolable = true; }
     else if (a.k === 'child') {
       t = tfThemeById(a.tid); if (!t) return;
-      ctx.obj = t.n; ctx.title = t.n; ctx.types = ['child_parent', 'theme_other'];
+      ctx.obj = t.n; ctx.title = t.n; ctx.types = ['child_parent', 'add_pool', 'theme_other']; ctx.poolable = true;
       ctx.orig = tfOrigChild(t);
     } else if (a.k === 'daytheme') {
-      dt = tfDayTheme(a.t); ctx.obj = a.t; ctx.title = a.t; ctx.types = ['child_parent', 'theme_other'];
+      dt = tfDayTheme(a.t); ctx.obj = a.t; ctx.title = a.t; ctx.types = ['child_parent', 'add_pool', 'theme_other']; ctx.poolable = true;
       var parts = [];
       if (dt && dt.parent_theme) parts.push('数据包记录的母题材「' + dt.parent_theme + '」');
       var tr = traceOn(a.t, DATE); if (tr && tr.k === 'merged') parts.push('当日数据包中被并入「' + tr.into + '」');
       if (dt && (dt.merged_siblings || []).length) parts.push('本题材并入了：' + dt.merged_siblings.join('、'));
       ctx.orig = parts.length ? parts.join('；') : '数据包未记录母题材';
     } else if (a.k === 'merged') {
-      ctx.kind = 'merged'; ctx.obj = a.s; ctx.theme = a.t; ctx.title = a.s + '（并入 ' + a.t + '）'; ctx.types = ['merged', 'child_parent'];
+      ctx.kind = 'merged'; ctx.obj = a.s; ctx.theme = a.t; ctx.title = a.s + '（并入 ' + a.t + '）'; ctx.types = ['merged', 'child_parent', 'add_pool']; ctx.poolable = true;
       ctx.orig = '当日数据包中被并入「' + a.t + '」';
     } else if (a.k === 'l1') {
       t = tfThemeById(a.tid); if (!t) return;
@@ -892,6 +954,8 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
       <label for="tfObjTheme">对象所在题材（可手填）</label>
       <input id="tfObjTheme" list="tfThemeList" autocomplete="off">
     </div>
+    <div class="tf-orig" id="tfPoolNote" style="display:none;margin-top:8px">目标固定为：<b>备选池</b>（复盘看板上的「当日备选观察」）。本页只把这条纠错收进清单，不会直接改备选池；复制发给复盘助手后由人工落盘。</div>
+    <div id="tfAttrWrap">
     <label for="tfParent">改为：挂到哪个母题材 / 题材下面（可从列表选，也可手填）</label>
     <input id="tfParent" list="tfThemeList" autocomplete="off" placeholder="例如：人形机器人；若应独立成题材，可填「独立成题材」">
     <div class="tf-row">
@@ -900,6 +964,7 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
     </div>
     <datalist id="tfThemeList"></datalist>
     <datalist id="tfL1List"></datalist>
+    </div>
     <div class="tf-row">
       <div><label for="tfScope">范围（请自行选择，页面不替你定默认规则）</label>
         <select id="tfScope"><option value="">请选择范围</option><option value="仅当日">仅当日</option><option value="长期生效">长期生效</option></select></div>
