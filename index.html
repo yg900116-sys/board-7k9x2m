@@ -2099,7 +2099,7 @@
       function renderLogicBtn(code, name) {
         const e = code && stockLogic[code];
         if (!e) return '';
-        return '<button type="button" class="logic-btn' + (e.covered ? '' : ' is-none') + '" data-logic-code="' + esc(code) + '" data-logic-name="' + esc(name || e.name || '') + '">' + (e.covered ? '逻辑' : '逻辑·未覆盖') + '</button>';
+        return '<button type="button" class="logic-btn' + (e.covered ? '' : ' is-none') + '" data-logic-code="' + esc(code) + '" data-logic-name="' + esc(name || e.name || '') + '">' + (e.covered ? '逻辑' : '逻辑·星球暂无') + '</button>';
       }
 
       function logicBlockHtml(code) {
@@ -2113,7 +2113,7 @@
             (asArray(e.points).length ? '<ul class="logic-pts">' + asArray(e.points).map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '') +
             (asArray(e.sources).length ? '<div class="logic-src">来源：' + asArray(e.sources).map(function (x) { return esc((x.date || '') + ' ' + (x.title || '')); }).join('；') + '</div>' : '');
         } else {
-          body = '<div class="tags-wrap" style="margin-bottom:8px;"><span class="tag tag-warn">星球未覆盖</span></div>' +
+          body = '<div class="tags-wrap" style="margin-bottom:8px;"><span class="tag tag-warn">知识星球暂无该标的逻辑</span></div>' +
             '<div class="logic-none">' + esc(e.note || '星球里没有查到这只票的相关帖子，这里不用常识补逻辑。') + '</div>';
         }
         return '<div class="d-block" id="zsxqLogicBlock"><div class="d-block-title">星球逻辑' + (meta.as_of ? '（检索于 ' + esc(meta.as_of) + '）' : '') + '</div>' + body + '</div>';
@@ -3866,5 +3866,156 @@
       boot();
     })();
   </script>
+<script>
+
+      /* === 中文展示（2026-12-15 用户要求：看板面向用户的英文改中文；档位缩写先写中文再带缩写） === */
+      (function () {
+        const KEYS = {
+          tier: '所在池', packet_stage: '数据包阶段', stage_reason_packet: '数据包阶段依据', vol_ratio_3d: '量比（较3日均）',
+          ice: '破冰质量', space: '阶段空间', space_label: '阶段空间结论', space_reason: '阶段空间依据', tag_adjust: '纠偏生效统计',
+          intraday_signal: '日内信号', layer: '主线分层', layer_note: '分层说明', summary_detail: '追踪摘要', theme_fixed_created: '用户纠错新增',
+          lianban_max: '最高连板', lianban_cnt2: '2板及以上家数', zb_cnt: '炸板家数', zb_rate: '炸板率', seal_fund_sum: '封单额',
+          break_avg: '平均开板次数', ice_grade: '破冰质量档', ice_label: '破冰质量结论', ice_reason: '破冰质量依据',
+          ret_10d: '近10日涨幅', ret_20d: '近20日涨幅', ma20_dev: '偏离20日线', space_flag: '空间标记', headroom: '剩余空间',
+          headroom_warn: '空间预警', sample_n: '样本数', ret10: '近10日', ret20: '近20日', MA20: '20日线', threshold_source: '阈值来源',
+          bottleneck_store: '瓶颈备课库', excluded: '剔除', included: '纳入', touched: '涉及', applied: '已生效',
+          open30: '开盘30分', am_mid: '上午中段', pm: '午后', tail30: '尾盘30分', hit: '命中', dt_cnt: '跌停家数',
+          branch: '分支', stock_count: '成分股数', strong_count: '强势股数', zt_count: '涨停家数', avg_pct: '平均涨幅',
+          r1: '第1项排雷（R1）', r2: '第2项排雷（R2）', r3: '第3项排雷（R3）', r4: '第4项排雷（R4）', r5: '第5项排雷（R5）',
+          purity: '逻辑纯度', initiative: '主动性', temperament: '股性', memory: '记忆度', capacity: '容量'
+        };
+        const VALUES = {
+          focus: '当日重点', watch: '备选观察', ebb: '退潮池', dropped: '已剔除',
+          ROOM_OK: '空间充足', ROOM_WARN: '空间预警', WEAK: '弱', DEGRADED: '降级', LAUNCH_SEED: '酝酿启动', DORMANT: '休眠'
+        };
+        const NAME = { L1: '向上共振', L2: '震荡上行', L3: '混沌', L4: '主跌浪', F1: '顺势延续', F2: '高潮防分化', F3: '良性分歧', F4: '混沌震荡', F5: '惯性下杀', F6: '冰点衰竭', B1: '启动', B2: '加强', B3: '分歧', B4: '高潮预警', B5: '退潮' };
+        const SYN = { L1: /向上共振|进攻|主升/, L2: /震荡上行|结构轮动/, L3: /混沌|高潮预警|撕裂/, L4: /主跌|退潮防守/, F1: /顺势延续|主升加强/, F2: /高潮防分化|冲高兑现|防分化/, F3: /良性分歧|预期回流/, F4: /混沌/, F5: /惯性下杀|弱势磨底/, F6: /冰点/, B1: /启动/, B2: /加强/, B3: /分歧/, B4: /高潮/, B5: /退潮|减弱/ };
+        const PH = {
+          L1: ['向上共振', '进攻'], L2: ['震荡上行', '结构轮动'], L3: ['高潮预警', '撕裂锁', '混沌', '撕裂'], L4: ['主跌锁', '主跌浪', '主跌', '退潮防守'],
+          F1: ['顺势延续', '主升加强'], F2: ['高潮防分化', '冲高兑现', '防分化'], F3: ['良性分歧', '预期回流'], F4: ['混沌震荡', '混沌'], F5: ['惯性下杀', '弱势磨底'], F6: ['冰点衰竭', '冰点'],
+          B1: ['首日高潮', '启动'], B2: ['加强'], B3: ['良性分歧', '大势拦截', '高龄分歧', '分歧', '修复'], B4: ['高潮预警', '高潮'], B5: ['减弱', '退潮']
+        };
+        const CODE = '(L[1-4](?:-(?:高潮预警|撕裂锁))?|F[1-6]|B[1-5])';
+
+        function fixCodes(s) {
+          const re = new RegExp(CODE + '(?:\\s*[-－]\\s*|\\s*)', 'g');
+          let out = '';
+          let last = 0;
+          let m;
+          while ((m = re.exec(s))) {
+            const code = m[1];
+            const before = m.index > 0 ? s[m.index - 1] : '';
+            const rest = s.slice(m.index + m[0].length);
+            const pm = rest.match(new RegExp('^(?:' + PH[code.slice(0, 2)].join('|') + ')'));
+            if (/[A-Za-z0-9（(]/.test(before) || !pm) { continue; }
+            let consumed = pm[0].length;
+            let extra = '';
+            const em = rest.slice(consumed).match(/^（([^（）]{1,16})）/);
+            if (em && !/[LFB]\d/.test(em[1])) { extra = em[1]; consumed += em[0].length; }
+            const label = code.length > 2 ? code.slice(3) : pm[0];
+            out += s.slice(last, m.index) + label + '（' + code + (extra ? '，' + extra : '') + '）';
+            last = m.index + m[0].length + consumed;
+            re.lastIndex = last;
+          }
+          s = out + s.slice(last);
+          s = s.replace(new RegExp('([\\u4e00-\\u9fff]{1,6})\\s+' + CODE + '(?![0-9A-Za-z）)])', 'g'), function (mm, word, code) {
+            return SYN[code.slice(0, 2)].test(word) ? word + '（' + code + '）' : mm;
+          });
+          s = s.replace(new RegExp('(^|[^A-Za-z0-9（(])' + CODE + '(?![0-9A-Za-z）)])', 'g'), function (mm, pre, code) {
+            if (code.length > 2) return pre + code.slice(3) + '（' + code.slice(0, 2) + '）';
+            return pre + NAME[code] + '（' + code + '）';
+          });
+          // 三画面与首阴：3A 良性首阴尾盘、3B 二次跳水、3C 午后不创新低。代号已在括号内（中文在前）时不动；代号后紧跟中文时把中文留在前面、代号放括号；否则补中文。
+          const P3 = { '3A': '良性首阴尾盘', '3B': '二次跳水', '3C': '午后不创新低' };
+          s = s.replace(/(3[ABC])/g, function (mm, code, off, str) {
+            const before = off > 0 ? str[off - 1] : '';
+            const after = str[off + 2] || '';
+            if (/[0-9A-Za-z）)（(]/.test(before) || /[0-9A-Za-z]/.test(after)) return mm;
+            const head = str.slice(0, off);
+            const inParen = head.lastIndexOf('（') > head.lastIndexOf('）') || head.lastIndexOf('(') > head.lastIndexOf(')');
+            if (inParen && /[\u4e00-\u9fff]/.test(before)) return mm;
+            if (/(首阴|跳水|新低|午后|尾盘)\s$/.test(head)) return mm;
+            if (/[A-Za-z]/.test(before)) return mm;
+            if (/[\u4e00-\u9fff]/.test(after) || /^\s+[\u4e00-\u9fff]/.test(str.slice(off + 2))) return code;
+            return inParen ? P3[code] + ' ' + code : P3[code] + '（' + code + '）';
+          });
+          s = s.replace(/(^|[^A-Za-z0-9（(])(3[ABC])(\s*)([\u4e00-\u9fff]{1,12})/g, function (mm, pre, code, sp, word, off, str) {
+            if (!/首阴|跳水|新低|尾盘|午后|未破|画面/.test(word)) return mm;
+            const h2 = str.slice(0, off + pre.length);
+            const inp = h2.lastIndexOf('（') > h2.lastIndexOf('）');
+            return pre + word + (inp ? ' ' : '（') + code + (inp ? '' : '）');
+          });
+          s = s.replace(/(^|[^A-Za-z0-9（()）])(3[ABC])(?=\s*[\u4e00-\u9fff])/g, function (mm, pre, code, off, str) {
+            const h2 = str.slice(0, off + pre.length);
+            if (/(首阴|跳水|新低|午后|尾盘)\s$/.test(h2)) return mm;
+            const inp = h2.lastIndexOf('（') > h2.lastIndexOf('）');
+            return pre + P3[code] + (inp ? ' ' : '（') + code + (inp ? '' : '）');
+          });
+          s = s.replace(/(^|[^A-Za-z0-9（(])D([12])(?![0-9A-Za-z）)])(\s*题材观察)?/g, function (mm, pre, d, obs) {
+            if (obs) return pre + '题材观察（D' + d + '）';
+            return pre + '启动第' + (d === '1' ? '一' : '二') + '天（D' + d + '）';
+          });
+          return s;
+        }
+
+        function translate(s) {
+          if (!s || !/[A-Za-z]/.test(s)) return s;
+          const t = s.trim();
+          if (KEYS[t]) return s.replace(t, KEYS[t]);
+          if (VALUES[t]) return s.replace(t, VALUES[t]);
+          let o = s;
+          o = o.replace(/(^|[\s·（(,，:：])([A-Za-z][A-Za-z0-9_]*)(?=\s*[:：])/g, function (m, pre, k) { return KEYS[k] ? pre + KEYS[k] : m; });
+          o = o.replace(/(^|[^A-Za-z0-9_])(ROOM_OK|ROOM_WARN|DEGRADED|LAUNCH_SEED|DORMANT)(?![A-Za-z0-9_])/g, function (m, pre, v) { return pre + VALUES[v]; });
+          o = o.replace(/(破冰质量档[:：]\s*)(OK|WEAK)/, function (m, a, v) { return a + (v === 'OK' ? '正常' : '弱'); });
+          o = o.replace(/bottleneck_store/g, '瓶颈备课库');
+          o = o.replace(/VWAP/g, '分时均价线');
+          o = o.replace(/这根 bar/g, '这根分钟线');
+          o = o.replace(/B均/g, '中军均涨');
+          o = o.replace(/(槽位强弱[:：]\s*)A(?=强|弱|领跑)/g, '$1前排');
+          o = o.replace(/(槽位强弱[:：]\s*)B(?=强|弱|领跑)/g, '$1中军');
+          o = o.replace(/(槽位强弱[:：]\s*)C(?=强|弱|领跑)/g, '$1中军');
+          o = fixCodes(o);
+          o = o.replace(/混沌（F4）/g, '混沌震荡（F4）');
+          o = o.replace(/([（(])\s*(L[1-4]|F[1-6]|B[1-5])\s+([\u4e00-\u9fff]{1,6})/g, function (m, br, code, w) { return br + w + '（' + code + '）'; });
+          o = o.replace(/剧本([AB])(?![A-Za-z0-9])/g, function (m, x) { return '剧本' + (x === 'A' ? '甲' : '乙'); });
+          o = o.replace(/(^|[^（(A-Za-z0-9])MA(5|10|20|60)(?![0-9])/g, function (m, pre, n) { return pre + n + '日均线（MA' + n + '）'; });
+          o = o.replace(/(^|[^A-Za-z0-9])R([1-9])(?=\s*[一-鿿])/g, function (m, pre, n) { return pre + '第' + n + '项排雷（R' + n + '）'; });
+          o = o.replace(/槽位强弱[:：]\s*C\/A/g, function (m) { return m.replace('C/A', '中军与前排'); });
+          return o;
+        }
+
+        let busy = false;
+        function apply(root) {
+          if (!root) return;
+          busy = true;
+          try {
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            const nodes = [];
+            let n;
+            while ((n = walker.nextNode())) nodes.push(n);
+            nodes.forEach(function (tn) {
+              const p = tn.parentElement;
+              if (p && (p.tagName === 'SCRIPT' || p.tagName === 'STYLE' || p.tagName === 'TEXTAREA')) return;
+              const v = translate(tn.nodeValue);
+              if (v !== tn.nodeValue) tn.nodeValue = v;
+            });
+            root.querySelectorAll('[title],[placeholder],[aria-label]').forEach(function (e) {
+              ['title', 'placeholder', 'aria-label'].forEach(function (a) {
+                const v = e.getAttribute(a);
+                if (v) { const t = translate(v); if (t !== v) e.setAttribute(a, t); }
+              });
+            });
+          } finally { busy = false; }
+        }
+        window.__boardTranslate = translate;
+        const start = function () {
+          apply(document.body);
+          const mo = new MutationObserver(function () { if (!busy) apply(document.body); });
+          mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder', 'aria-label'] });
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+      })();
+
+</script>
 </body>
 </html>
