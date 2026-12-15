@@ -1547,15 +1547,39 @@
         stock_count: { label: '板块成分股数', fmt: 'cnt' },
         pullback_days: { label: '连续回调天数', fmt: 'days' },
         vol_shrink_ratio: { label: '缩量比(较3日均)', fmt: 'num2' },
-        ma5_hold_ratio: { label: 'MA5 守住比例', fmt: 'ratio_pct' },
-        ma10_hold_ratio: { label: 'MA10 守住比例', fmt: 'ratio_pct' },
+        ma5_hold_ratio: { label: '5日均线（MA5）守住比例', fmt: 'ratio_pct' },
+        ma10_hold_ratio: { label: '10日均线（MA10）守住比例', fmt: 'ratio_pct' },
         track_status: { label: '前期追踪定性', fmt: 'text' },
-        also_in_watch: { label: '同在观察池', fmt: 'bool' }
+        also_in_watch: { label: '同在观察池', fmt: 'bool' },
+        tier: { label: '所在池', fmt: 'text' }, packet_stage: { label: '数据包阶段', fmt: 'text' },
+        stage_reason_packet: { label: '数据包阶段依据', fmt: 'text' }, vol_ratio_3d: { label: '量比（较3日均）', fmt: 'num2' },
+        ice: { label: '破冰质量', fmt: 'text' }, chip: { label: '筹码结构', fmt: 'text' }, space: { label: '阶段空间', fmt: 'text' },
+        space_label: { label: '阶段空间结论', fmt: 'text' }, space_reason: { label: '阶段空间依据', fmt: 'text' },
+        space_warn: { label: '空间预警', fmt: 'text' }, space_warn_code: { label: '空间预警代码', fmt: 'text' },
+        tag_adjust: { label: '纠偏生效统计', fmt: 'text' }, intraday_signal: { label: '日内信号', fmt: 'text' },
+        layer: { label: '主线分层', fmt: 'text' }, layer_note: { label: '分层说明', fmt: 'text' },
+        summary_detail: { label: '追踪摘要', fmt: 'text' }, theme_fixed_created: { label: '用户纠错新增', fmt: 'bool' },
+        prev_tier: { label: '前期所在池', fmt: 'text' }, prev_stage: { label: '前期阶段', fmt: 'text' },
+        last_in_date: { label: '最近在池日期', fmt: 'text' }, days_out: { label: '离池天数', fmt: 'days' },
+        drop_reason: { label: '剔除原因', fmt: 'text' }, coverage: { label: '覆盖情况', fmt: 'text' },
+        degrade_reason: { label: '降级原因', fmt: 'text' }, reason_code: { label: '原因代码', fmt: 'text' },
+        tier_reason: { label: '分档理由', fmt: 'text' }
       };
 
       const SUB_KEY_LABELS = {
-        ma5: 'MA5', ma10: 'MA10', ma20: 'MA20', ma60: 'MA60',
-        dev_ma5: '偏离MA5', dev_ma10: '偏离MA10', dev_ma20: '偏离MA20',
+        ma5: '5日均线（MA5）', ma10: '10日均线（MA10）', ma20: '20日均线（MA20）', ma60: '60日均线（MA60）',
+        MA20: '20日均线（MA20）',
+        dev_ma5: '偏离5日均线（MA5）', dev_ma10: '偏离10日均线（MA10）', dev_ma20: '偏离20日均线（MA20）',
+        lianban_max: '最高连板', lianban_cnt2: '2板及以上家数', zb_cnt: '炸板家数', zb_rate: '炸板率', seal_fund_sum: '封单额',
+        break_avg: '平均开板次数', ice_grade: '破冰质量档', ice_label: '破冰质量结论', ice_reason: '破冰质量依据',
+        ret_10d: '近10日涨幅', ret_20d: '近20日涨幅', ma20_dev: '偏离20日线', space_flag: '空间标记', headroom: '剩余空间',
+        headroom_warn: '空间预警', sample_n: '样本数', ret10: '近10日', ret20: '近20日', threshold_source: '阈值来源',
+        bottleneck_store: '瓶颈备课库', excluded: '剔除', included: '纳入', touched: '涉及', applied: '已生效',
+        open30: '开盘30分', am_mid: '上午中段', pm: '午后', tail30: '尾盘30分', hit: '命中', dt_cnt: '跌停家数',
+        branch: '分支', stock_count: '成分股数', strong_count: '强势股数', zt_count: '涨停家数', avg_pct: '平均涨幅',
+        '收盘偏离VWAP': '收盘偏离分时均价线', '尾盘相对VWAP': '尾盘相对分时均价线', '3B': '二次跳水（3B）', '3C': '午后不创新低（3C）',
+        chip_grade: '筹码档', chip_label: '筹码结论', chip_reason: '筹码依据', trapped_zone_pct: '上方套牢占比',
+        vwap: '分时均价线', approx_vwap: '近似分时均价线', vwap_source: '分时均价线来源',
         nearest_support: '最近支撑', support_price: '支撑价', price: '参考价',
         ref_ma5: 'MA5参考', ref_ma10: 'MA10参考', note: '说明', type: '类型',
         purity_anchor: '纯度锚', strength_anchor: '强势锚',
@@ -1635,11 +1659,25 @@
         return '待标/见负债';
       }
 
+      const DISPLAY_VALUE_CN = {
+        focus: '当日重点', watch: '备选观察', ebb: '退潮池', dropped: '已剔除', previous_focus: '前期重点',
+        ROOM_OK: '空间充足', ROOM_WARN: '空间预警', OK: '正常', WEAK: '弱', NORMAL: '正常', DEGRADED: '降级',
+        LAUNCH_SEED: '酝酿启动', DORMANT: '休眠', STALE: '数据滞后', bottleneck_store: '瓶颈备课库',
+        TRUE_CORE: '真中军', CHIP_HEAVY: '上方套牢重', FOX_HIGH: '老狐狸特征高', FOX_MID: '老狐狸特征中',
+        FADE_OUT: '走弱淡出', ZT_ZB_POOL: '涨停炸板池', DAILY_AMT_VOL: '日成交额与成交量', kpl_theme_stocks: '开盘啦题材成分',
+        DOWNSIZE_20PP: '降仓 20 个百分点', BORROWED: '借用口径'
+      };
+      function cnDisplayValue(v) {
+        if (typeof v !== 'string') return v;
+        const t = v.trim();
+        return DISPLAY_VALUE_CN[t] || v;
+      }
+
       function fmtSmartVal(v) {
         if (v === null || v === undefined || v === '') return '—';
         if (typeof v === 'boolean') return v ? '是' : '否';
         if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toFixed(2);
-        if (typeof v === 'string') return v;
+        if (typeof v === 'string') return cnDisplayValue(v);
         if (Array.isArray(v)) {
           if (!v.length) return '无';
           return v.map(x => fmtSmartVal(x)).join(' / ');
@@ -4008,6 +4046,26 @@
           } finally { busy = false; }
         }
         window.__boardTranslate = translate;
+        window.__boardApplyCn = apply;
+        try {
+          const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+          if (desc && desc.set && !Element.prototype.__cnHooked) {
+            Object.defineProperty(Element.prototype, 'innerHTML', {
+              configurable: true, enumerable: desc.enumerable,
+              get: function () { return desc.get.call(this); },
+              set: function (v) { desc.set.call(this, v); if (!busy) { try { apply(this); } catch (e) {} } }
+            });
+            const tdesc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+            if (tdesc && tdesc.set) {
+              Object.defineProperty(Node.prototype, 'textContent', {
+                configurable: true, enumerable: tdesc.enumerable,
+                get: function () { return tdesc.get.call(this); },
+                set: function (v) { tdesc.set.call(this, v); if (!busy && this.nodeType === 1) { try { apply(this); } catch (e) {} } }
+              });
+            }
+            Element.prototype.__cnHooked = true;
+          }
+        } catch (e) {}
         const start = function () {
           apply(document.body);
           const mo = new MutationObserver(function () { if (!busy) apply(document.body); });
