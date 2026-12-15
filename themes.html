@@ -98,7 +98,41 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
 .hitbox { max-height: 300px; overflow: auto; }
 .pager { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 10px 0; }
 @media (max-width: 760px) { .kv { grid-template-columns: repeat(2, minmax(0,1fr)); } .container { padding: 10px 10px 60px; } .th .stat { margin-left: 0; width: 100%; } }
+/* === 题材库纠错（2026-12-15 新增）：只在本机浏览器攒清单，不写回服务器 === */
+.tf-btn { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; margin-left: 6px; border-radius: 5px; border: 1px solid var(--info-border); background: var(--info-soft); color: #7dd3fc; font-size: 11px; font-weight: 600; cursor: pointer; vertical-align: middle; white-space: nowrap; }
+.tf-btn:hover { background: var(--bg-hover); }
+.tf-btn.is-queued { border-color: var(--warn-border); background: var(--warn-soft); color: #fcd34d; }
+.tf-btn.tf-mini { height: 18px; padding: 0 5px; margin-left: 4px; font-size: 10px; }
+.tf-btn.tf-free { height: 28px; font-size: 12px; margin-left: 0; }
+.tf-mask { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 90; }
+.tf-mask.open { display: block; }
+.tf-sheet { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(560px, 94vw); max-height: 90vh; overflow-y: auto; background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: 12px; padding: 14px; z-index: 95; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.tf-sheet.open { display: block; }
+.tf-sheet h4 { margin: 0 0 6px; font-size: 15px; }
+.tf-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tf-x { background: none; border: none; color: var(--text-sub); font-size: 22px; cursor: pointer; line-height: 1; }
+.tf-orig { background: var(--bg-card-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-size: 12px; color: var(--text-sub); margin-bottom: 8px; white-space: pre-line; }
+.tf-sheet label { display: block; font-size: 12px; color: var(--text-sub); margin: 8px 0 3px; }
+.tf-sheet input, .tf-sheet select, .tf-sheet textarea { width: 100%; background: #0b0e14; color: var(--text-main); border: 1px solid var(--border-strong); border-radius: 6px; padding: 7px 8px; font-size: 13px; font-family: inherit; }
+.tf-sheet textarea { min-height: 52px; resize: vertical; }
+.tf-row { display: flex; gap: 8px; } .tf-row > div { flex: 1; min-width: 0; }
+.tf-out { min-height: 84px !important; font-size: 12px !important; color: #fcd34d !important; }
+.tf-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; flex-wrap: wrap; }
+.tf-actions button { height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--bg-card-2); color: var(--text-main); font-size: 13px; font-weight: 600; cursor: pointer; }
+.tf-actions .tf-primary { background: var(--info-soft); border-color: var(--info-border); color: #7dd3fc; }
+.tf-actions .tf-danger { color: #fca5a5; }
+.tf-tip { font-size: 11px; color: var(--text-muted); margin-top: 8px; }
+.tf-sub { font-size: 12px; color: var(--text-sub); margin-bottom: 8px; }
+.tf-item { border: 1px solid var(--border); border-radius: 8px; padding: 7px 8px; margin-bottom: 6px; font-size: 12px; display: flex; gap: 8px; align-items: flex-start; }
+.tf-item .tf-txt { flex: 1; word-break: break-all; }
+.tf-item button { flex-shrink: 0; height: 24px; padding: 0 8px; border-radius: 5px; border: 1px solid var(--border-strong); background: var(--bg-card-2); color: #fca5a5; font-size: 11px; cursor: pointer; }
+.tf-fab { position: fixed; right: 14px; bottom: 18px; z-index: 80; height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--warn-border); background: #3a2a0a; color: #fcd34d; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.45); }
+.tf-fab.is-empty { border-color: var(--border-strong); background: var(--bg-card-2); color: var(--text-sub); }
+.tf-toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 99; background: #1d2638; border: 1px solid var(--border-strong); color: var(--text-main); padding: 8px 14px; border-radius: 8px; font-size: 13px; display: none; max-width: 90vw; }
+.tf-toast.show { display: block; }
+.tf-fallback { min-height: 120px !important; }
 </style>
+
 </head>
 <body>
 <header class="topbar">
@@ -269,7 +303,7 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
     h += '</div>';
     h += v3Block(t, day);
     h += '<div class="sec-t">合并来源（被并入本题材的开盘啦原题材）</div>';
-    h += (t.merged_siblings || []).length ? '<div class="chips">' + t.merged_siblings.map(function (x) { return '<span class="tag tag-pur">' + esc(x) + '</span>'; }).join('') + '</div>' : '<div class="muted">无（单题材，未合并其他分支）</div>';
+    h += (t.merged_siblings || []).length ? '<div class="chips">' + t.merged_siblings.map(function (x) { return '<span class="tag tag-pur">' + esc(x) + tfBtn({ k: 'merged', t: t.theme_name, s: x }, 'merged|' + t.theme_name + '|' + x, '纠错', true) + '</span>'; }).join('') + '</div>' : '<div class="muted">无（单题材，未合并其他分支）</div>';
     h += '<div class="sec-t">开盘啦细分分支（当日有动静的分支）</div>';
     if ((t.active_branches || []).length) {
       h += '<div class="tbl-wrap"><table class="t"><thead><tr><th>分支</th><th class="r">股数</th><th class="r">强势</th><th class="r">涨停</th><th class="r">均涨</th></tr></thead><tbody>';
@@ -445,16 +479,16 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
     var h = '';
     l1s.forEach(function (a) {
       var g = groups[a], subs = Object.keys(g.sub).sort(function (x, y) { return g.sub[y].length - g.sub[x].length; });
-      h += '<div class="l1">一级 · ' + esc(a) + ' <span class="muted">(' + g.n + ')</span></div>';
+      h += '<div class="l1">一级 · ' + esc(a) + ' <span class="muted">(' + g.n + ')</span>' + tfBtn({ k: 'l1', tid: t.id, l1: a }, 'l1|' + t.n + '|' + a, '纠错', true) + '</div>';
       subs.forEach(function (b) {
         var codes = g.sub[b].slice().sort(function (x, y) { var px = pkOf(P, x, t) ? 0 : 1, py = pkOf(P, y, t) ? 0 : 1; return px - py || (x < y ? -1 : 1); });
-        h += '<div class="l2">二级 · ' + esc(b) + ' <span class="muted">(' + codes.length + ')</span></div><div class="l2c">';
+        h += '<div class="l2">二级 · ' + esc(b) + ' <span class="muted">(' + codes.length + ')</span>' + tfBtn({ k: 'l2', tid: t.id, l1: a, l2: b }, 'l2|' + t.n + '|' + a + '|' + b, '纠错', true) + '</div><div class="l2c">';
         codes.forEach(function (c) {
           var pk = pkOf(P, c, t), cls = 'sc' + (pk ? (pk.role === '先锋' ? ' role-a' : ' role-b') : '') + (hit && hit[c] ? ' hl' : '');
           h += '<span class="' + cls + '" data-fq="' + c + '" title="点击搜索该股的全部题材归属"><b class="num">' + c + '</b>' + esc(P.f.names[c] || '');
           if (pk) h += '<span class="rb">' + pk.role + (pk.theme !== t.n && !(P.poolById[t.id] && P.poolById[t.id].pt.theme_name === pk.theme) ? '·' + esc(pk.theme) : '') + (pk.extra ? ' ' + esc(pk.extra) : '') + '</span>' + pctH(pk.pct) + ' ' + amtH(pk.amt);
           else h += ' <span class="miss">—</span>';
-          h += '</span>';
+          h += '</span>' + tfBtn({ k: 'stock', tid: t.id, l1: a, l2: b, c: c }, 'stock|' + t.n + '|' + a + '|' + b + '|' + c, '纠', true);
         });
         h += '</div>';
       });
@@ -609,7 +643,291 @@ table.mx td.cur, table.mx th.cur { box-shadow: inset 0 0 0 1px #fff3; }
   }).catch(function (err) {
     document.getElementById('app').innerHTML = '<div class="empty-state">题材库数据加载失败：' + esc(err.message) + '</div>';
   });
+
+  /* ================= 题材库纠错（2026-12-15 新增） =================
+     沿用个股纠错交互：页面上填写 → 确认加入清单（浏览器本地保存）→ 一次性「复制全部」发给复盘助手落盘。
+     公开静态页，不写回服务器。清单单独存键 themelib_fix_queue_v1，避免被复盘看板的个股清单（board_fix_queue_v1）覆盖。 */
+  var TF_KEY = 'themelib_fix_queue_v1';
+  var tfQueue = [], tfStorageOk = true, tfCtx = null, tfToastTimer = null;
+  var TF_TYPES = {
+    child_parent: '子题材归属（某个题材挂在哪个母题材下）',
+    merged: '合并来源归属（被并入的题材挂在哪个题材下）',
+    l1: '一级分支归属',
+    l2: '二级分支归属（二级分支挂在哪个一级分支下）',
+    stock_branch: '个股分支归属（个股在题材内的一二级分支）',
+    theme_other: '题材其他纠错（改名 / 合并 / 拆分等）'
+  };
+  function tfLoad() {
+    try { var raw = window.localStorage.getItem(TF_KEY); var a = raw ? JSON.parse(raw) : []; tfQueue = (Array.isArray(a) ? a : []).filter(function (x) { return x && x.key && x.text; }); tfStorageOk = true; }
+    catch (e) { tfStorageOk = false; }
+    return tfQueue;
+  }
+  function tfSave() { try { window.localStorage.setItem(TF_KEY, JSON.stringify(tfQueue)); tfStorageOk = true; } catch (e) { tfStorageOk = false; } }
+  function tfFind(key) { for (var i = 0; i < tfQueue.length; i++) if (tfQueue[i].key === key) return tfQueue[i]; return null; }
+  function tfToast(msg) { var t = document.getElementById('tfToast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(tfToastTimer); tfToastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600); }
+  function tfBadge() { var n = tfQueue.length, f = document.getElementById('tfFab'); if (f) { f.textContent = '纠错清单（' + n + '）'; f.classList.toggle('is-empty', !n); } var q = document.getElementById('tfQTitle'); if (q) q.textContent = '题材库纠错清单（' + n + '）'; }
+
+  function tfFullP() { return (typeof FULL !== 'undefined' && FULL[DATE]) ? FULL[DATE] : null; }
+  function tfThemeById(tid) { var P = tfFullP(); return P ? P.byId[tid] : null; }
+  function tfThemeNames() {
+    var s = {}, P = tfFullP();
+    if (P) P.f.themes.forEach(function (t) { s[t.n] = 1; });
+    LIB.dates.forEach(function (d) { var day = getDay(d); day.themes.forEach(function (t) { s[t.theme_name] = 1; (t.merged_siblings || []).forEach(function (x) { s[x] = 1; }); }); });
+    return Object.keys(s).sort();
+  }
+  function tfL1Names(themeName) {
+    var P = tfFullP(), out = {};
+    if (P) P.f.themes.forEach(function (t) { if (!themeName || t.n === themeName) t.m.forEach(function (r) { if (r[1]) out[r[1]] = 1; }); });
+    return Object.keys(out).sort();
+  }
+  // 原归属描述
+  function tfOrigChild(t) {
+    var P = tfFullP(), parts = [];
+    if (P && P.hintsC[t.id]) P.hintsC[t.id].forEach(function (h) { parts.push('疑似母题材「' + h.parent + '」（包含度 ' + Math.round(h.ratio * 100) + '%，本地推断）'); });
+    var tr = traceOn(t.n, DATE);
+    if (tr && tr.k === 'merged') parts.push('当日数据包中被并入「' + tr.into + '」');
+    if (!parts.length) parts.push('开盘啦库中为独立题材，无母题材字段');
+    return parts.join('；');
+  }
+  function tfDayTheme(name) { var day = getDay(DATE); for (var i = 0; i < day.themes.length; i++) if (day.themes[i].theme_name === name) return day.themes[i]; return null; }
+
+  function tfBtn(attrs, key, label, mini) {
+    var q = !!tfFind(key);
+    return '<button type="button" class="tf-btn' + (mini ? ' tf-mini' : '') + (q ? ' is-queued' : '') + '" data-tf=\'' + esc(JSON.stringify(attrs)) + '\' data-tfkey="' + esc(key) + '">' + (q ? (label || '纠错') + '✓' : (label || '纠错')) + '</button>';
+  }
+
+  function tfOpen(ctx) {
+    tfCtx = ctx;
+    var old = tfFind(ctx.key);
+    document.getElementById('tfTitle').textContent = '题材库纠错 · ' + ctx.title;
+    document.getElementById('tfOrig').textContent = '复盘日：' + DATE + '\n对象：' + ctx.objText + '\n原归属：' + ctx.orig;
+    var sel = document.getElementById('tfType');
+    sel.innerHTML = ctx.types.map(function (k) { return '<option value="' + k + '">' + esc(TF_TYPES[k]) + '</option>'; }).join('');
+    sel.value = (old && ctx.types.indexOf(old.type) >= 0) ? old.type : ctx.types[0];
+    document.getElementById('tfThemeList').innerHTML = tfThemeNames().map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('');
+    document.getElementById('tfObj').value = old ? (old.obj || '') : (ctx.obj || '');
+    document.getElementById('tfObjTheme').value = old ? (old.objTheme || '') : (ctx.theme || '');
+    document.getElementById('tfParent').value = old ? (old.newParent || '') : '';
+    document.getElementById('tfL1').value = old ? (old.newL1 || '') : '';
+    document.getElementById('tfL2').value = old ? (old.newL2 || '') : '';
+    document.getElementById('tfScope').value = old ? (old.scope || '') : '';
+    document.getElementById('tfReason').value = old ? (old.reason || '') : '';
+    document.getElementById('tfObjWrap').style.display = ctx.free ? '' : 'none';
+    document.getElementById('tfObjThemeWrap').style.display = ctx.free ? '' : 'none';
+    document.getElementById('tfTip').textContent = (old ? '该对象已在纠错清单中（' + (old.date || '') + ' 记录），已带出上次内容；再次确认会覆盖旧条目。' : '') + '本页是公开静态页，不会自动写回服务器；清单存在本机浏览器里，攒好后在右下角「纠错清单」里一次性复制全部发给我。';
+    tfRefresh();
+    document.getElementById('tfMask').classList.add('open');
+    var sh = document.getElementById('tfSheet'); sh.classList.add('open'); sh.setAttribute('aria-hidden', 'false');
+  }
+  function tfClose() { document.getElementById('tfMask').classList.remove('open'); var sh = document.getElementById('tfSheet'); sh.classList.remove('open'); sh.setAttribute('aria-hidden', 'true'); if (!document.getElementById('tfQueue').classList.contains('open')) {} }
+
+  function tfEntry() {
+    var c = tfCtx || {}, g = function (id) { return document.getElementById(id).value.trim(); };
+    var e = { date: DATE, type: document.getElementById('tfType').value, kind: c.kind, obj: c.free ? g('tfObj') : (c.obj || ''),
+      objTheme: c.free ? g('tfObjTheme') : (c.theme || ''), l1: c.l1 || '', l2: c.l2 || '', code: c.code || '', name: c.name || '',
+      orig: c.orig || '', newParent: g('tfParent'), newL1: g('tfL1'), newL2: g('tfL2'), scope: document.getElementById('tfScope').value, reason: g('tfReason') };
+    e.key = c.free ? ('free|' + e.type + '|' + e.objTheme + '|' + e.obj) : c.key;
+    return e;
+  }
+  function tfObjText(e) {
+    if (e.kind === 'child' || e.kind === 'daytheme') return '题材「' + e.obj + '」';
+    if (e.kind === 'merged') return '被并入题材「' + e.obj + '」';
+    if (e.kind === 'l1') return '题材「' + e.objTheme + '」的一级分支「' + e.l1 + '」';
+    if (e.kind === 'l2') return '题材「' + e.objTheme + '」/ 一级分支「' + e.l1 + '」/ 二级分支「' + e.l2 + '」';
+    if (e.kind === 'stock') return e.code + ' ' + e.name + '（在题材「' + e.objTheme + '」内）';
+    // 自由填写
+    return (e.objTheme ? '题材「' + e.objTheme + '」/ ' : '') + (e.obj || '（未填）');
+  }
+  function tfNewText(e) {
+    var p = [];
+    if (e.newParent) { if (/^(独立成题材|独立|另立题材|移出|不再归属)/.test(e.newParent)) p.push(e.newParent); else p.push((e.type === 'theme_other' ? '改为「' : '挂到「') + e.newParent + '」'); }
+    if (e.newL1) p.push('一级分支「' + e.newL1 + '」');
+    if (e.newL2) p.push('二级分支「' + e.newL2 + '」');
+    return p.length ? p.join(' / ') : '（未填）';
+  }
+  function tfLine(e) {
+    return '【题材库纠错】' + (e.date || '') + '｜类型：' + (TF_TYPES[e.type] || e.type) + '｜对象：' + tfObjText(e) +
+      '｜原归属：' + (e.orig || '（未记录）') + '｜改为：' + tfNewText(e) + '｜范围：' + (e.scope || '（未选）') + '｜原因：' + (e.reason || '（未填）');
+  }
+  function tfRefresh() {
+    var e = tfEntry();
+    document.getElementById('tfL1List').innerHTML = tfL1Names(e.newParent).map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('');
+    document.getElementById('tfOut').value = tfLine(e);
+  }
+  function tfConfirm() {
+    var e = tfEntry();
+    if (!e.obj && !e.objTheme) { tfToast('请先填写对象'); return; }
+    if (!e.newParent && !e.newL1 && !e.newL2) { tfToast('请填写「改为」的母题材或分支'); return; }
+    if (!e.scope) { tfToast('请选择范围：仅当日 或 长期生效'); return; }
+    e.text = tfLine(e);
+    var i, rep = false;
+    for (i = 0; i < tfQueue.length; i++) if (tfQueue[i].key === e.key) { tfQueue[i] = e; rep = true; break; }
+    if (!rep) tfQueue.push(e);
+    tfSave(); tfBadge(); tfClose(); render();
+    tfToast((rep ? '已更新清单中的这条纠错' : '已加入纠错清单') + '，当前共 ' + tfQueue.length + ' 条' + (tfStorageOk ? '' : '（本浏览器不允许本地保存，关闭后会丢）'));
+  }
+  function tfAllText() {
+    var lines = ['【题材库纠错·批量】共 ' + tfQueue.length + ' 条'];
+    tfQueue.forEach(function (x) { lines.push(x.text || tfLine(x)); });
+    return lines.join('\n');
+  }
+  function tfRenderList() {
+    var box = document.getElementById('tfQList');
+    if (!tfQueue.length) { box.innerHTML = '<div class="tf-sub">清单为空。在题材、分支或个股旁点「纠错」即可加入。</div>'; return; }
+    box.innerHTML = tfQueue.map(function (x, i) { return '<div class="tf-item"><div class="tf-txt">' + esc(x.text || tfLine(x)) + '</div><button type="button" data-tfdel="' + i + '">删除</button></div>'; }).join('');
+  }
+  function tfOpenQueue() { tfLoad(); tfBadge(); tfRenderList(); document.getElementById('tfFallbackWrap').style.display = 'none'; document.getElementById('tfMask').classList.add('open'); var s = document.getElementById('tfQueue'); s.classList.add('open'); s.setAttribute('aria-hidden', 'false'); }
+  function tfCloseQueue() { document.getElementById('tfMask').classList.remove('open'); var s = document.getElementById('tfQueue'); s.classList.remove('open'); s.setAttribute('aria-hidden', 'true'); }
+  function tfCopyAll() {
+    var tip = document.getElementById('tfQTip');
+    if (!tfQueue.length) { tip.textContent = '清单为空，没有可复制的内容。'; return; }
+    var txt = tfAllText(), n = tfQueue.length;
+    function done() { tip.textContent = '✅ 已复制全部 ' + n + ' 条，粘贴发给我即可。清单未清空。'; }
+    function fallback() { var w = document.getElementById('tfFallbackWrap'), ta = document.getElementById('tfFallback'); w.style.display = 'block'; ta.value = txt; ta.focus(); ta.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} if (ok) done(); else tip.textContent = '剪贴板不可用，请长按下方文本全选后复制。'; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fallback); else fallback();
+  }
+
+  function tfFromBtn(b) {
+    var a; try { a = JSON.parse(b.getAttribute('data-tf')); } catch (e) { return; }
+    var ctx = { kind: a.k, key: b.getAttribute('data-tfkey') }, t, dt;
+    if (a.k === 'free') { ctx.free = true; ctx.title = '自由填写'; ctx.objText = '（自行填写）'; ctx.orig = '（自行在原因里说明，或留空）'; ctx.types = ['child_parent', 'l1', 'l2', 'stock_branch', 'merged', 'theme_other']; }
+    else if (a.k === 'child') {
+      t = tfThemeById(a.tid); if (!t) return;
+      ctx.obj = t.n; ctx.title = t.n; ctx.types = ['child_parent', 'theme_other'];
+      ctx.orig = tfOrigChild(t);
+    } else if (a.k === 'daytheme') {
+      dt = tfDayTheme(a.t); ctx.obj = a.t; ctx.title = a.t; ctx.types = ['child_parent', 'theme_other'];
+      var parts = [];
+      if (dt && dt.parent_theme) parts.push('数据包记录的母题材「' + dt.parent_theme + '」');
+      var tr = traceOn(a.t, DATE); if (tr && tr.k === 'merged') parts.push('当日数据包中被并入「' + tr.into + '」');
+      if (dt && (dt.merged_siblings || []).length) parts.push('本题材并入了：' + dt.merged_siblings.join('、'));
+      ctx.orig = parts.length ? parts.join('；') : '数据包未记录母题材';
+    } else if (a.k === 'merged') {
+      ctx.kind = 'merged'; ctx.obj = a.s; ctx.theme = a.t; ctx.title = a.s + '（并入 ' + a.t + '）'; ctx.types = ['merged', 'child_parent'];
+      ctx.orig = '当日数据包中被并入「' + a.t + '」';
+    } else if (a.k === 'l1') {
+      t = tfThemeById(a.tid); if (!t) return;
+      ctx.theme = t.n; ctx.l1 = a.l1; ctx.obj = a.l1; ctx.title = t.n + ' / 一级 ' + a.l1; ctx.types = ['l1', 'child_parent'];
+      ctx.orig = '题材「' + t.n + '」下的一级分支';
+    } else if (a.k === 'l2') {
+      t = tfThemeById(a.tid); if (!t) return;
+      ctx.theme = t.n; ctx.l1 = a.l1; ctx.l2 = a.l2; ctx.obj = a.l2; ctx.title = t.n + ' / ' + a.l1 + ' / 二级 ' + a.l2; ctx.types = ['l2', 'l1'];
+      ctx.orig = '题材「' + t.n + '」/ 一级分支「' + a.l1 + '」下的二级分支';
+    } else if (a.k === 'stock') {
+      t = tfThemeById(a.tid); if (!t) return;
+      ctx.theme = t.n; ctx.l1 = a.l1; ctx.l2 = a.l2; ctx.code = a.c; ctx.name = (tfFullP().f.names[a.c] || ''); ctx.obj = ctx.name;
+      ctx.title = a.c + ' ' + ctx.name; ctx.types = ['stock_branch'];
+      ctx.orig = '题材「' + t.n + '」/ 一级分支「' + a.l1 + '」/ 二级分支「' + a.l2 + '」';
+    }
+    ctx.objText = ctx.free ? ctx.objText : tfObjText({ kind: ctx.kind, obj: ctx.obj, objTheme: ctx.theme, l1: ctx.l1, l2: ctx.l2, code: ctx.code, name: ctx.name });
+    tfOpen(ctx);
+  }
+
+  // 入口按钮注入
+  function tfInjectFullButtons() {
+    var P = tfFullP(); if (!P) return;
+    document.querySelectorAll('.fcard').forEach(function (card) {
+      var tid = card.dataset.key.slice(1), t = P.byId[tid]; if (!t) return;
+      var th = card.querySelector('.th');
+      if (th && !th.querySelector('[data-tfkey^="child|"]')) th.insertAdjacentHTML('beforeend', tfBtn({ k: 'child', tid: tid }, 'child|' + t.n, '纠错'));
+    });
+  }
+  function tfInjectDayButtons() {
+    document.querySelectorAll('.card[data-key]').forEach(function (card) {
+      var k = card.dataset.key; if (k.charAt(0) === 'f' || k.indexOf('|') < 0) return;
+      var name = k.slice(k.indexOf('|') + 1), th = card.querySelector('.th');
+      if (th && !th.querySelector('[data-tfkey]')) th.insertAdjacentHTML('beforeend', tfBtn({ k: 'daytheme', t: name }, 'daytheme|' + name, '纠错'));
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target;
+    var b = el.closest && el.closest('[data-tf]');
+    if (b) { e.preventDefault(); e.stopPropagation(); tfFromBtn(b); return; }
+    var del = el.closest && el.closest('[data-tfdel]');
+    if (del) { tfQueue.splice(+del.getAttribute('data-tfdel'), 1); tfSave(); tfBadge(); tfRenderList(); render(); return; }
+    if (el.id === 'tfConfirm') { tfConfirm(); return; }
+    if (el.id === 'tfCancel' || el.id === 'tfX') { tfClose(); return; }
+    if (el.id === 'tfMask') { tfClose(); tfCloseQueue(); return; }
+    if (el.id === 'tfFab') { tfOpenQueue(); return; }
+    if (el.id === 'tfQX' || el.id === 'tfQClose') { tfCloseQueue(); return; }
+    if (el.id === 'tfCopyAll') { tfCopyAll(); return; }
+    if (el.id === 'tfClear') { if (tfQueue.length && window.confirm('确定清空题材库纠错清单？')) { tfQueue = []; tfSave(); tfBadge(); tfRenderList(); render(); } return; }
+  }, true);
+  document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#tfSheet')) tfRefresh(); });
+  document.addEventListener('change', function (e) { if (e.target && e.target.closest && e.target.closest('#tfSheet')) tfRefresh(); });
+
+  var tfPrevRender = render;
+  render = function () {
+    tfPrevRender();
+    if (!LIB || !DATE) return;
+    if (TAB === 'full') {
+      tfInjectFullButtons();
+      var fl = document.querySelector('#app .filters');
+      if (fl && !fl.querySelector('.tf-free')) fl.insertAdjacentHTML('beforeend', '<button type="button" class="tf-btn tf-free" data-tf=\'{"k":"free"}\' data-tfkey="free">＋ 自由填写纠错</button>');
+      else if (!fl) { var bn = document.querySelector('#app .banner'); if (bn) bn.insertAdjacentHTML('beforeend', '<div style="margin-top:6px"><button type="button" class="tf-btn tf-free" data-tf=\'{"k":"free"}\' data-tfkey="free">＋ 自由填写纠错</button></div>'); }
+    } else if (TAB === 'day') {
+      tfInjectDayButtons();
+      var fl2 = document.querySelector('#app .filters');
+      if (fl2 && !fl2.querySelector('.tf-free')) fl2.insertAdjacentHTML('beforeend', '<button type="button" class="tf-btn tf-free" data-tf=\'{"k":"free"}\' data-tfkey="free">＋ 自由填写纠错</button>');
+    }
+    tfBadge();
+  };
+  tfLoad();
+
 })();
 </script>
+  <!-- 题材库纠错（2026-12-15 新增） -->
+  <div class="tf-mask" id="tfMask"></div>
+  <section class="tf-sheet" id="tfSheet" aria-hidden="true" role="dialog" aria-label="题材库纠错">
+    <div class="tf-head"><h4 id="tfTitle">题材库纠错</h4><button type="button" class="tf-x" id="tfX" aria-label="关闭">×</button></div>
+    <div class="tf-orig" id="tfOrig"></div>
+    <label for="tfType">纠错类型</label>
+    <select id="tfType"></select>
+    <div id="tfObjWrap" style="display:none">
+      <label for="tfObj">对象（子题材 / 分支 / 题材名，可手填）</label>
+      <input id="tfObj" autocomplete="off" placeholder="例如：宇树机器人 / 丝杠产品">
+    </div>
+    <div id="tfObjThemeWrap" style="display:none">
+      <label for="tfObjTheme">对象所在题材（可手填）</label>
+      <input id="tfObjTheme" list="tfThemeList" autocomplete="off">
+    </div>
+    <label for="tfParent">改为：挂到哪个母题材 / 题材下面（可从列表选，也可手填）</label>
+    <input id="tfParent" list="tfThemeList" autocomplete="off" placeholder="例如：人形机器人；若应独立成题材，可填「独立成题材」">
+    <div class="tf-row">
+      <div><label for="tfL1">改为：一级分支（可不填）</label><input id="tfL1" list="tfL1List" autocomplete="off" placeholder="例如：核心零部件及相关"></div>
+      <div><label for="tfL2">改为：二级分支（可不填）</label><input id="tfL2" autocomplete="off" placeholder="例如：丝杠产品"></div>
+    </div>
+    <datalist id="tfThemeList"></datalist>
+    <datalist id="tfL1List"></datalist>
+    <div class="tf-row">
+      <div><label for="tfScope">范围（请自行选择，页面不替你定默认规则）</label>
+        <select id="tfScope"><option value="">请选择范围</option><option value="仅当日">仅当日</option><option value="长期生效">长期生效</option></select></div>
+    </div>
+    <label for="tfReason">原因（一句话，可不填）</label>
+    <textarea id="tfReason" placeholder="例如：宇树机器人的成分大多在人形机器人里，应归为人形机器人的子题材"></textarea>
+    <label for="tfOut">本次纠错文本预览（确认后加入纠错清单，攒好后在右下角「纠错清单」里一次性复制全部发给我）</label>
+    <textarea id="tfOut" class="tf-out" readonly></textarea>
+    <div class="tf-actions"><button type="button" id="tfCancel">关闭</button><button type="button" class="tf-primary" id="tfConfirm">✅ 确认加入纠错清单</button></div>
+    <div class="tf-tip" id="tfTip">本页是公开静态页，不会自动写回服务器；清单存在本机浏览器里，关掉或换一天打开都还在。</div>
+  </section>
+
+  <button type="button" class="tf-fab is-empty" id="tfFab" aria-label="打开题材库纠错清单">纠错清单（0）</button>
+  <section class="tf-sheet" id="tfQueue" aria-hidden="true" role="dialog" aria-label="题材库纠错清单">
+    <div class="tf-head"><h4 id="tfQTitle">题材库纠错清单（0）</h4><button type="button" class="tf-x" id="tfQX" aria-label="关闭">×</button></div>
+    <div class="tf-sub">清单保存在本机浏览器里（与复盘看板上的个股纠错清单分开存，互不影响）。同一对象再次确认会覆盖旧条目。</div>
+    <div id="tfQList"></div>
+    <div id="tfFallbackWrap" style="display:none;">
+      <label class="tf-sub" for="tfFallback">剪贴板不可用，请长按下方文本全选后复制</label>
+      <textarea id="tfFallback" class="tf-fallback" readonly></textarea>
+    </div>
+    <div class="tf-actions">
+      <button type="button" class="tf-danger" id="tfClear">清空清单</button>
+      <button type="button" id="tfQClose">关闭</button>
+      <button type="button" class="tf-primary" id="tfCopyAll">📋 复制全部</button>
+    </div>
+    <div class="tf-tip" id="tfQTip">复制后清单不会自动清空，确认发给我之后再手动清空。</div>
+  </section>
+  <div class="tf-toast" id="tfToast" role="status" aria-live="polite"></div>
 </body>
 </html>
