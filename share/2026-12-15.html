@@ -3041,6 +3041,22 @@
         '</section>';
       }
 
+      /* 题材备选库（持续关注名单，2026-12-15 用户纠错）：只读展示 data 里的 theme_reserve_lib。
+         备选库题材在用户纠错移出前每个交易日持续关注；不锁死在「当日备选观察」，当天强势时仍可列入当日重点。 */
+      function buildReserveLibHtml() {
+        const rl = (typeof currentData !== 'undefined' && currentData && currentData.theme_reserve_lib) || null;
+        if (!rl || !Array.isArray(rl.themes)) return '';
+        const chips = rl.themes.map(function (t) {
+          const pool = t && t.today_pool ? ' · 今日：' + esc(t.today_pool) : '';
+          return '<span class="tag tag-info" style="margin:2px 6px 2px 0;display:inline-block;">' + esc(t.name) + pool + '</span>';
+        }).join('');
+        return '<div class="prev-bar" id="reserveLibBar" style="margin-top:10px;">' +
+          '<div style="font-size:13px;font-weight:600;margin-bottom:4px;">📚 题材备选库 · 持续关注（' + rl.themes.length + ' 个）</div>' +
+          '<div>' + (chips || '<span class="text-muted" style="font-size:12px;">暂无</span>') + '</div>' +
+          '<div class="text-muted" style="font-size:12px;margin-top:4px;">' + esc(rl.rule || '备选库题材在用户纠错移出之前，每个交易日持续关注；当天强势时仍可列入当日重点。') + '</div>' +
+        '</div>';
+      }
+
       function buildSectorsSection(secs, intelRaw) {
         const focus = asArray(secs.focus);
         const watch = asArray(secs.watch);
@@ -3152,6 +3168,7 @@
           '<div class="sector-grid">' + focusCards + '</div>' +
           '<div class="sub-label"><span>👀 当日备选观察（' + watch.length + ' 条）</span></div>' +
           '<div class="watch-list">' + watchItems + '</div>' +
+          buildReserveLibHtml() +
           '<div class="prev-bar">' +
             '<button type="button" class="prev-toggle" id="btnPrevToggle">' +
               '<span style="min-width:0;word-break:break-word;">⏳ 前期重点追踪：' + esc(prevSummary) + '</span>' +
