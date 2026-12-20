@@ -3147,7 +3147,7 @@
             '<button type="button" class="drill-link" id="btnOpenAccount">月度台账 / 逐日明细 ›</button>' +
           '</div>' +
           '<div class="kpi-grid">' +
-            '<div class="kpi-box"><div class="kpi-label">动态净资产</div><div class="kpi-val num">' + (isEmpty ? '待录入' : fmtWan(netAsset)) + '</div><div class="kpi-sub">基数 60 万 · 刹车 54/50 万</div></div>' +
+            '<div class="kpi-box"><div class="kpi-label">动态净资产</div><div class="kpi-val num">' + (isEmpty ? '待录入' : fmtWan(netAsset)) + '</div><div class="kpi-sub">基数 60 万 · 软刹车 54 万 / 硬熔断 51 万</div></div>' +
             '<div class="kpi-box"><div class="kpi-label">本月真实盈亏</div><div class="kpi-val num ' + pctClass(mtd.real_pnl) + '">' + (mtd.real_pnl != null ? fmtWan(mtd.real_pnl) : '—') + '</div><div class="kpi-sub num">动态本金收益：' + fmtSignedPct(mtd.real_return_pct) + '</div></div>' +
             '<div class="kpi-box"><div class="kpi-label">总仓位 & 融资</div><div class="kpi-val num">' + (acc.position_ratio != null ? fmtNum(acc.position_ratio, 1, '%') : '—') + '</div><div class="kpi-sub">' + esc(acc.margin_status || '未录入 / 待同步') + '</div></div>' +
             '<div class="kpi-box"><div class="kpi-label">累计蚂蚁搬家</div><div class="kpi-val num text-info">' + (mtd.cum_ant_move_out != null ? fmtWan(mtd.cum_ant_move_out) : '—') + '</div><div class="kpi-sub">月度台账：' + asArray(acc.monthly_ledger).length + ' 个月</div></div>' +
@@ -3157,13 +3157,13 @@
             '<div class="ruler-head"><span>风控生命线刻度</span><span class="num">' + (isEmpty ? '刻度预留态' : '净资产 ' + fmtWan(netAsset)) + '</span></div>' +
             '<div class="ruler-track">' +
               '<div class="ruler-fill" style="width:' + pctFill.toFixed(1) + '%;"></div>' +
-              '<div class="ruler-mark" style="left:16.7%;" title="50万硬防守"></div>' +
+              '<div class="ruler-mark" style="left:20%;" title="51万硬熔断"></div>' +
               '<div class="ruler-mark" style="left:30%;" title="54万软刹车"></div>' +
               '<div class="ruler-mark" style="left:50%;" title="60万基数"></div>' +
             '</div>' +
             '<div class="ruler-labels num">' +
               '<span>45万<small>底线</small></span>' +
-              '<span class="text-up">50万<small>硬防守</small></span>' +
+              '<span class="text-up">51万<small>硬熔断</small></span>' +
               '<span class="text-warn">54万<small>软刹车</small></span>' +
               '<span class="text-down">60万<small>作战基数</small></span>' +
               '<span>75万+<small>止盈线</small></span>' +
@@ -3248,7 +3248,7 @@
         if (fresh && (fresh.ledger_date || fresh.snapshot_date)) {
           const lag = fresh.snapshot_lag_days;
           parts.push('账本停在 ' + md(fresh.ledger_date) + '、快照停在 ' + md(fresh.snapshot_date) +
-            (lag != null && !Number.isNaN(Number(lag)) ? '（滞后 ' + lag + ' 天）' : ''));
+            (function(){ var s = Number(fresh.stale_trading_days); var l = Number(lag); var n = (Number.isFinite(s) && s > 0) ? s : l; return (Number.isFinite(n)) ? '（账本滞后 ' + n + ' 个交易日）' : ''; })());
         }
         if (debtBad) parts.push('数据包负债字段为空/与截图不符，已按截图口径显示零负债');
         if (!parts.length) return '';
